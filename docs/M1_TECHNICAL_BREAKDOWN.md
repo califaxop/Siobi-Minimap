@@ -325,3 +325,12 @@ What the first in-game screenshot showed, and what changed:
 - **The coordinates' backing looked like a plain black box.** It's now a small box drawn like
   Hereabouts' session bars: the game's tooltip border (edge 12), tinted bronze (0.86, 0.66, 0.36),
   over a dark background at 60%.
+
+## 14. 0.1.3
+
+- **The left edge's middle mark (183 degrees) read as a plain line.** Redrawn as a deep dent: a
+  wide wedge driven in from the band's outside edge (a shaded face and a lit face, a crease, chips
+  off its lip), split on across the band with a branch and scratches, the highlight line stepping
+  beside it. The other five are unchanged.
+- **Zoom buttons.** Centred on the right border's inner edge line (the map's edge, x = 117.5 from
+  its middle), stacked at the middle of that side (+ at y 7, - at y -8, the hit area between).

@@ -38,7 +38,7 @@ hooksecurefunc = function(t, name, fn) local orig = t[name]; rawset(t, name, fun
 GetCVar = function(n) return MOCK.cvars[n] end
 GetCursorPosition = function() return MOCK.cursor[1], MOCK.cursor[2] end
 GetBuildInfo = function() return "1.60.1", "71139", "", 16001 end
-C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.2" end }
+C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.3" end }
 SlashCmdList = {}
 format = string.format
 PRINTS = {}
@@ -272,10 +272,10 @@ test("the add-on button joins the header's row, right of the calendar (also afte
   assert(AddonCompartmentFrame._points[1][2] == GameTimeFrame)
 end)
 
-test("zoom buttons on the frame's right edge, lower down, above the frame", function()
+test("zoom buttons centred on the right border's inner edge line, at the middle of that side, above the frame", function()
   local p = Minimap.ZoomIn._points[1]
-  assert(p[1] == "CENTER" and near(p[4], 132.5 - 10.75) and p[5] == -66)
-  assert(Minimap.ZoomOut._points[1][5] == -83 and Minimap.ZoomHitArea._points[1][5] == -74)
+  assert(p[1] == "CENTER" and p[2] == Minimap and p[4] == 117.5 and p[5] == 7)
+  assert(Minimap.ZoomOut._points[1][4] == 117.5 and Minimap.ZoomOut._points[1][5] == -8 and Minimap.ZoomHitArea._points[1][5] == 0)
   assert(Minimap.ZoomIn._level == 5, "over the frame: " .. tostring(Minimap.ZoomIn._level))
 end)
 

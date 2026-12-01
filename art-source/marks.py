@@ -5,7 +5,7 @@ looked at closely, outside up):
 
   1 (35 deg)    a crack slanting across the band, a small chip at its outside end
   2 (153.5)     a raised chip: a light peak lifting out of the band, a hollow beside it
-  3 (183)       a split: a slit across the band, a branch off it, a short scratch
+  3 (183)       a deep dent at the outside edge, split on across the band, a branch, scratches
   4 (232.5)     a small nick at the band's middle
   5 (289)       a V cut into the band, a short tick below its point
   6 (328)       a light sliver standing in the band, split down its middle
@@ -97,12 +97,26 @@ def chip():           # 2: a light peak lifting out of the band, a hollow beside
     return t
 
 
-def split():          # 3: a slit across, a branch off it, a short scratch
+def split():          # 3: a deep dent at the band's outside edge, split on across the band
     t = Tile()
-    t.paint(t.line(16.5, O + 2.0, 16.5, I - 1, 1.7), DARK, 230)
-    t.paint(t.line(18.0, O + 2.5, 18.0, LINE, 0.9), LIGHT, 150)
-    t.paint(t.line(16.0, LINE + 1.5, 11.0, I - 0.5, 1.4), DARK, 200)
-    t.paint(t.line(18.0, LINE + 4.0, 25.0, LINE + 4.5, 1.1), DARK, 130)
+    # the dent: a wide wedge driven in from the outside edge, two faces (shaded left, lit right)
+    t.paint(t.tri((10.0, O), (23.0, O), (16.0, LINE + 2.5)), DARK, 235)
+    t.paint(t.tri((16.6, O + 1.0), (22.0, O), (16.6, LINE + 1.5)), (150, 108, 62), 215)  # the lit face
+    t.paint(t.line(16.0, O + 1.0, 16.0, LINE + 2.5, 1.0), DARK, 230)                      # its crease
+    t.paint(t.line(23.0, O, 16.6, LINE + 2.5, 1.0), LIGHT, 170)                           # the lit lip
+    t.paint(t.line(10.0, O, 16.0, LINE + 2.5, 0.9), DARK, 200)                            # the shaded lip
+    # chips knocked off the lip
+    t.paint(t.tri((7.5, O), (10.5, O), (9.0, O + 1.8)), DARK, 170)
+    t.paint(t.tri((23.0, O), (25.5, O), (24.0, O + 1.4)), DARK, 150)
+    t.paint(t.line(8.0, O + 2.2, 9.5, O + 2.2, 0.7), LIGHT, 120)
+    # the split on from its point to the inside edge, a branch off it, scratches
+    t.paint(t.line(16.0, LINE + 2.0, 16.6, I - 0.6, 1.5), DARK, 230)
+    t.paint(t.line(17.4, LINE + 3.0, 17.9, I - 1.2, 0.8), LIGHT, 130)
+    t.paint(t.line(16.1, LINE + 4.0, 11.0, I - 0.5, 1.2), DARK, 200)
+    t.paint(t.line(17.0, LINE + 5.0, 24.0, LINE + 5.5, 1.0), DARK, 140)
+    t.paint(t.line(5.0, LINE + 6.0, 9.5, LINE + 5.2, 0.8), DARK, 110)
+    # the highlight line steps down beside the dent
+    t.paint(t.line(4.0, LINE + 1.1, 11.5, LINE + 1.1, 1.0), DARK, 120)
     return t
 
 

@@ -132,14 +132,15 @@ local function PlaceCoords()
 end
 
 -- Blizzard's zoom buttons (+ and -, shown while the mouse is over the map) are placed for the round
--- map's lower right, which is inside the square. They go on the frame's right edge, lower down,
--- with the patch of map that keeps them shown while the mouse moves onto them.
+-- map's lower right, which is inside the square. They go on the right border's inner edge line (the
+-- map's own edge, where the band's inner side meets it), stacked at the middle of that side, with the
+-- patch of map that keeps them shown while the mouse moves onto them.
 local function PlaceZoom()
   local m, f = _G.Minimap, ns.Border.frame
   if not (m and f) then return end
-  local x = Outer() / 2 - ns.BAND_MID          -- the right band's middle, from the map's middle
+  local x = ns.MAP / 2                         -- the border's inner edge, from the map's middle
   local level = f:GetFrameLevel() + 3
-  for key, y in pairs({ ZoomIn = -66, ZoomOut = -83, ZoomHitArea = -74 }) do
+  for key, y in pairs({ ZoomIn = 7, ZoomOut = -8, ZoomHitArea = 0 }) do
     local b = m[key]
     if b then
       b:ClearAllPoints()
