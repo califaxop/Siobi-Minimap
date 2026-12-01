@@ -38,7 +38,7 @@ hooksecurefunc = function(t, name, fn) local orig = t[name]; rawset(t, name, fun
 GetCVar = function(n) return MOCK.cvars[n] end
 GetCursorPosition = function() return MOCK.cursor[1], MOCK.cursor[2] end
 GetBuildInfo = function() return "1.60.1", "71139", "", 16001 end
-C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.5" end }
+C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.6" end }
 SlashCmdList = {}
 format = string.format
 PRINTS = {}
@@ -70,6 +70,7 @@ MOCK.methods.SetText = function(s, t) s._text = t end
 MOCK.methods.SetFormattedText = function(s, f, ...) s._text = string.format(f, ...) end
 MOCK.methods.GetText = function(s) return s._text end
 MOCK.methods.SetVertexColor = function() end
+MOCK.methods.SetColorTexture = function() end
 -- Blizzard's ResizeLayoutFrame Layout: the cluster to its parts' extents plus 20
 MinimapCluster.Layout = function(self) self:SetSize(285, 300) end
 -- LibDBIcon-1.0, as far as we use it
@@ -126,10 +127,10 @@ local function near(a, b, eps) return math.abs(a - b) < (eps or 1e-6) end
 
 MOCK.Fire("ADDON_LOADED", "SiobiMinimap")
 MOCK.Fire("PLAYER_LOGIN")
-local MASK = "Interface\\AddOns\\SiobiMinimap\\Media\\MapMask"
+local MASK = "Interface\\Buttons\\WHITE8X8"
 local F = function() return SiobiMinimapFrame end
 
-test("login: the real Minimap gets the rounded-square mask and its size; Forever's round frame is hidden", function()
+test("login: the real Minimap gets a square mask and its size; Forever's round frame is hidden", function()
   assert(Minimap._mask == MASK, tostring(Minimap._mask))
   assert(Minimap._w == 253 and Minimap._h == 253)
   assert(MinimapCluster.MinimapContainer._w == 265, "the container fits the frame: " .. MinimapCluster.MinimapContainer._w)
@@ -145,47 +146,50 @@ test("Blizzard's UpdateMinimapConfig (load, rotate) puts the round mask back: ou
   assert(MinimapCluster.ZoneTextButton._level == 11, "the header back over the frame: " .. tostring(MinimapCluster.ZoneTextButton._level))
 end)
 
-test("the frame: Hereabouts' border (the game's tooltip border, bronze), a bit thicker, 5 out from the map all round", function()
+test("the frame: the addon's own sharp border (nine pieces of Media/Border), 6 out from the map all round, square inside", function()
   local f = F()
-  assert(f._backdrop.edgeFile == "Interface\\Tooltips\\UI-Tooltip-Border" and f._backdrop.edgeSize == 22)
-  assert(f._border[1] == 0.86 and f._border[2] == 0.66 and f._border[3] == 0.36)
+  assert(#f.corners == 4 and f.corners[1]._tex:find("Media\\Border$") and f.corners[1]._w == 8)
+  assert(near(f.corners[1]._coords[2], 16 / 64) and near(f.corners[4]._coords[1], 1 - 16 / 64))
+  local top = f.edges.top
+  assert(near(top._coords[1], 0.5 - 0.5 / 64) and near(top._coords[4], 16 / 64) and top._h == 8, "the top: its middle column")
   assert(f._points[1][1] == "TOPLEFT" and f._points[1][4] == -6 and f._points[1][5] == 6)
   assert(f._points[2][1] == "BOTTOMRIGHT" and f._points[2][4] == 6 and f._points[2][5] == -6)
-  assert(ns.OUTER == ns.MAP + 2 * ns.INSET, "265 across: Hereabouts' width")
-  -- the dark background is below the map, never over it
-  local bg = ns.Border.bg
-  assert(bg._backdrop.bgFile == "Interface\\Tooltips\\UI-Tooltip-Background" and bg._level == 1)
-  assert(f.north == nil and f.marks == nil and f.corners == nil, "no triangle, no ring art")
+  assert(ns.OUTER == ns.MAP + 2 * ns.INSET and ns.INSET < ns.LINE, "265 across; the map's edge under the border")
+  assert(ns.Border.bg._level == 1, "the background below the map")
+  assert(f.north == nil and f.marks == nil, "no triangle, no ring art")
 end)
 
 test("the header's buttons sit inside the frame at its top left, clear of the border, over the map", function()
   local z = MinimapCluster.ZoneTextButton
   local p = z._points[1]
   -- the tracking button (17, its button 23) hangs off the plate's left: its left edge 10 in
-  assert(p[1] == "TOPLEFT" and p[2] == F() and p[4] == 8 + 4 + 8.5 + 11.5 and p[5] == -12, p[4] .. " " .. p[5])
+  assert(p[1] == "TOPLEFT" and p[2] == F() and p[4] == 7 + 4 + 8.5 + 11.5 and p[5] == -11, p[4] .. " " .. p[5])
   assert(#z._points == 1)
   local a = AddonCompartmentFrame._points
   assert(#a == 1 and a[1][1] == "LEFT" and a[1][2] == GameTimeFrame and a[1][3] == "RIGHT", "the add-on button, right of the calendar")
   assert(GameTimeFrame._level == 11 and AddonCompartmentFrame._level == 11 and MinimapCluster.Tracking._level == 11)
-  -- the row: 12 + 23 + 152 (plate) + 19 (calendar) + 24 (add-on button) = 230: inside 265 - 12
-  assert(p[4] - 8.5 - 11.5 + 23 + 152 + 19 + 24 <= 265 - 12)
-  assert(ns.Square.rowEnd == 32 + 152 - 4 + 23 + 1 + 23, tostring(ns.Square.rowEnd))
+  -- the row ends at 226, inside 265 - 11
+  assert(ns.Square.rowEnd == 31 + 152 - 4 + 23 + 1 + 23, tostring(ns.Square.rowEnd))
   MinimapCluster:SetHeaderUnderneath(true)   -- Blizzard re-places them; ours again
   assert(#z._points == 1 and z._points[1][1] == "TOPLEFT" and AddonCompartmentFrame._points[1][2] == GameTimeFrame)
   MinimapCluster:SetHeaderUnderneath(false)
 end)
 
-test("the day / night badge: flush in the frame's top right corner, sized to the room the header's row leaves, after Edit Mode rescales too", function()
+test("the day / night badge: in line with the header's row, right of the add-on button, never touching the border, after Edit Mode rescales too", function()
   local d = MinimapCluster.DielFrame
   d._w = 42
   MinimapCluster:SetEditModeScale(1)
-  local room = 265 - ns.Square.rowEnd - 3         -- 265 - 227 - 3 = 35
-  assert(room == 35 and ns.Square.dielSize == 35, room .. " " .. tostring(ns.Square.dielSize))
-  assert(near(d._scale, 35 / 42))
+  -- the room: the row's end (226) to the border (265 - 7) = 32; less 3 each side = 26
+  assert(ns.Square.dielSize == 26, tostring(ns.Square.dielSize))
+  local k = 26 / 42
+  assert(near(d._scale, k))
   local p = d._points[1]
-  assert(#d._points == 1 and p[1] == "CENTER" and p[2] == F() and p[3] == "TOPRIGHT" and p[4] == -21 and p[5] == -21, p[4] .. " " .. p[5])
+  assert(#d._points == 1 and p[1] == "CENTER" and p[2] == F() and p[3] == "TOPLEFT")
+  assert(near(p[4] * k, 242) and near(p[5] * k, -22.5), (p[4] * k) .. " " .. (p[5] * k))
+  -- clear of the border: top 22.5 - 13 = 9.5 (border to 7), right 242 + 13 = 255 (border from 258)
+  assert(22.5 - 13 > 7 and 242 + 13 < 265 - 7)
   d._scale = 2; MinimapCluster:SetEditModeScale(0.5)   -- Forever re-scales it: ours goes back on
-  assert(near(d._scale, 35 / 42) and d._points[1][4] == -21)
+  assert(near(d._scale, k))
   MinimapCluster:SetEditModeScale(1)
 end)
 
@@ -204,7 +208,7 @@ end)
 test("coordinates: inside the frame at the map's bottom middle, clear of the border, in a bordered box only while there's text", function()
   local pc = MinimapCluster.MinimapContainer.PlayerCoords
   local p = pc._points[1]
-  assert(p[1] == "BOTTOM" and p[2] == Minimap and p[4] == 0 and p[5] == 11, tostring(p[5]))
+  assert(p[1] == "BOTTOM" and p[2] == Minimap and p[4] == 0 and p[5] == 10, tostring(p[5]))
   local back = ns.Square.coordsBack
   assert(back._backdrop.edgeFile == "Interface\\Tooltips\\UI-Tooltip-Border" and back._backdrop.edgeSize == 12, "Hereabouts' border")
   assert(back._border[1] == 0.86 and back._border[3] == 0.36, "bronze")
@@ -216,8 +220,8 @@ end)
 
 test("zoom buttons: inside the frame at the middle of its right side, clear of the border, shown all the time", function()
   local p = Minimap.ZoomIn._points[1]
-  assert(p[1] == "CENTER" and p[2] == Minimap and p[4] == 126.5 - 2 - 4 - 8.5 and p[5] == 7, tostring(p[4]))
-  assert(Minimap.ZoomOut._points[1][4] == 112 and Minimap.ZoomOut._points[1][5] == -8)
+  assert(p[1] == "CENTER" and p[2] == Minimap and p[4] == 126.5 - 1 - 4 - 8.5 and p[5] == 7, tostring(p[4]))
+  assert(Minimap.ZoomOut._points[1][4] == 113 and Minimap.ZoomOut._points[1][5] == -8)
   assert(Minimap.ZoomIn._level == 10, "over the frame (7)")
   assert(Minimap.ZoomIn._shown and Minimap.ZoomOut._shown, "shown")
   Minimap.ZoomIn:Hide(); Minimap.ZoomOut:Hide()

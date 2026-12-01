@@ -370,3 +370,18 @@ Forever's ring band, the corner pieces, the etched marks and the north triangle 
   (as it sat on Forever's ring), sized to fill the room the header's row leaves: 265 less where the
   row ends (227) less 3, so 35 across (Forever's is 42). Its scale and place are re-applied after
   Forever's own `SetEditModeScale`, which resets them.
+
+## 17. 0.1.6
+
+- **The border looked pixelated, with dark gaps.** Stretching the game's 16-pixel tooltip border to
+  22 blurred it into blocks, and the map's rounded corners left dark wedges inside the border's
+  nearly square inner corners. Now the border is the addon's own (`Media/Border.tga`,
+  `art-source/border.py`), in the style of Hereabouts' (a dark outline, a bright bronze line, a dark
+  bronze band, a lighter bevel, a dark inner edge), 7 across, drawn at 2 texels per UI unit so it
+  stays sharp, as nine pieces (8-unit corners, edges stretched from each side's middle). Its outside
+  corners are rounded (3); its inside is square. The map's mask is a plain square again
+  (`Media/MapMask.tga` removed) and reaches 6 under the border, so there are no gaps.
+- **The sun** sits in line with the header's row (centred on its middle, 22.5 down), right of the
+  add-on button, with a 3-unit gap on both sides: to the button and to the border. It's sized to
+  that room: 26 across. It never touches the border (its top at 9.5, the border to 7; its right at
+  255, the border from 258).

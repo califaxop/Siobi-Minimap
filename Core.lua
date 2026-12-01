@@ -7,9 +7,8 @@ ns.name = ADDON
 ns.MAP = 253            -- the map's side
 ns.INSET = 6            -- the map reaches under the border's inner side by this much
 ns.OUTER = 265          -- the frame across (MAP + 2 * INSET): Hereabouts' default width, so they flush
-ns.EDGE = 22            -- the border's thickness (the game's tooltip border; Hereabouts' is 16)
-ns.PAD = 4              -- the header's buttons and the zoom buttons: this far clear of the border's line
-ns.LINE = 8             -- the border's visible line, in from the frame's outside
+ns.LINE = 7            -- the border, across (Media/Border.tga; Hereabouts' is about 5)
+ns.PAD = 4              -- the header's buttons, the sun and the zoom buttons: this far clear of the border
 
 ns.DEFAULTS = { enabled = true, buttonsInMenu = true }
 

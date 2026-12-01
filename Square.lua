@@ -1,7 +1,6 @@
 -- Making Blizzard's own minimap square (docs/M1_TECHNICAL_BREAKDOWN.md §3, §4, §6). Nothing is
 -- replaced: the real Minimap keeps drawing the map, the player arrow, pins and tracking; it only
--- gets a square mask (its corners rounded to the border's) and a square size, and Forever's round
--- frame is hidden for ours (Border.lua).
+-- gets a square mask and a square size, and Forever's round frame is hidden for ours (Border.lua).
 -- Blizzard puts the round mask and frame back in MinimapCluster:UpdateMinimapConfig (at load and
 -- whenever "rotate minimap" changes), so a hook (it runs after Blizzard's code, changing none of
 -- it) puts ours back each time.
@@ -9,7 +8,7 @@ local _, ns = ...
 local Q = {}
 ns.Square = Q
 
-local SQUARE = "Interface\\AddOns\\SiobiMinimap\\Media\\MapMask"   -- a square, its corners rounded
+local SQUARE = "Interface\\Buttons\\WHITE8X8"
 Q.applied = false
 
 -- Forever's round frame: hidden (alpha 0, so Blizzard's own Show / SetAtlas calls change nothing)
@@ -20,21 +19,26 @@ local function HideRound()
   end
 end
 
--- the day / night badge (Forever's DielFrame, 42 across): in the frame's top right corner, flush
--- with its outside edges (it sits over the border's corner, as it sat on Forever's ring), sized to
--- fill the room the header's row leaves (up to its own size). Forever sets its scale and place
+-- the day / night badge (Forever's DielFrame, 42 across): in line with the header's row, right of
+-- the add-on button, centred on the row's middle, with the same gap to the button as to the border
+-- (it never touches it), sized to that room (up to its own size). Forever sets its scale and place
 -- when Edit Mode's size changes; ours goes back on after (the SetEditModeScale hook).
 Q.dielSize = 0
+local DIEL_GAP = 3
 local function PlaceDiel()
   local diel = MinimapCluster and MinimapCluster.DielFrame
   local f = ns.Border.frame
   if not (diel and f) then return end
   local w = diel:GetWidth()
   if not w or w <= 0 then w = 42 end
-  local d = math.max(20, math.min(w, ns.OUTER - Q.rowEnd - 3))   -- 3 clear of the header's row
-  diel:SetScale(d / w)                     -- in the map's own units (its parent is the map's container)
+  local room = (ns.OUTER - ns.LINE) - Q.rowEnd                    -- the row's end to the border
+  local d = math.max(16, math.min(w, room - 2 * DIEL_GAP))
+  local k = d / w                          -- its scale in the map's own units (its parent is the map's container)
+  local x = Q.rowEnd + DIEL_GAP + d / 2                           -- its middle, from the frame's left
+  local y = ns.LINE + ns.PAD + Q.rowHeight / 2                    -- the row's middle, from the top
+  diel:SetScale(k)
   diel:ClearAllPoints()
-  diel:SetPoint("CENTER", f, "TOPRIGHT", -w / 2, -w / 2)          -- (its own units: d / 2 in the frame's)
+  diel:SetPoint("CENTER", f, "TOPLEFT", x / k, -y / k)            -- (offsets in its own units)
   diel:SetFrameLevel(f:GetFrameLevel() + 4)
   Q.dielSize = d
 end
