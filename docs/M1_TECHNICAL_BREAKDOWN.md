@@ -1,0 +1,228 @@
+# Siobi Minimap — Milestone 1: how WoW Forever's minimap is built
+
+Inspection only. Nothing is implemented yet.
+
+**Sources**
+
+- **UI code:** Forever's own interface code, build 1.60.1.71091. Forever loads the retail
+  ("Mainline") minimap files, then its own "Camelot" overrides, chosen per file by
+  `Blizzard_Minimap.toc`.
+- **Atlas tables:** Forever's game tables `UiTextureAtlas`, `UiTextureAtlasMember` and
+  `UiTextureAtlasElement`, build 1.60.1.71139, via wago.tools (product `wowf`).
+- **Textures:** files 8026705, 8026708 and 8187590, read from Forever's game files to inspect them.
+  None of them, nor anything made from them, goes into this repository or the addon. In game the
+  addon only points the client at its own files.
+
+What only the game can confirm is listed in §9. Nothing here is claimed as seen in game.
+
+## 1. Frame hierarchy (Forever)
+
+```
+MinimapCluster            Frame, EditModeMinimapSystemTemplate + ResizeLayoutFrame, 256 x 256,
+│                         TOPRIGHT of UIParent, strata LOW, toplevel; Edit Mode places and scales it
+├─ ZoneTextButton         Button 152 x 23, TOP x+10: the header plate (atlas ui-hud-minimap-header-button)
+│   └─ MinimapZoneText    FontString, GameFontHighlightSmall, left-aligned at x 8 (110 x 12)
+├─ Tracking               Frame 17 x 17, RIGHT -> ZoneTextButton LEFT
+│   └─ Button             MiniMapTrackingButtonTemplate 23 x 23 (atlas ui-hud-minimap-tracking-button)
+├─ IndicatorFrame         HorizontalLayoutFrame under the header: MailFrame (mail icon), crafting orders
+├─ MinimapContainer       Frame; size = the frame atlas's size (253 x 253); TOP x+10, y-30
+│   ├─ Minimap            the map itself (type Minimap), 198 x 198, CENTER; mouse wheel = zoom,
+│   │   │                 click = ping (only inside a circle of half its width)
+│   │   ├─ ZoomHitArea, ZoomIn, ZoomOut   shown while the mouse is over the map
+│   │   └─ MinimapBackdrop     Frame = the frame atlas's size, CENTER on Minimap
+│   │       ├─ StaticOverlayTexture             (player housing interiors)
+│   │       ├─ MinimapCompassTextureUnderlay    OVERLAY 1: the plain ring (rotating mode only)
+│   │       ├─ MinimapCompassTexture            OVERLAY 2: THE BORDER (atlas UI-HUD-Minimap-Frame)
+│   │       ├─ ExpansionLandingPageMinimapButton  (hidden on Forever)
+│   │       └─ ExternalEventURLButton           TOPLEFT 9,-110 (ring atlas UI-HUD-Minimap-Frame-Cycle)
+│   ├─ PlayerCoords       Frame 90 x 10, BOTTOM -> Minimap BOTTOM, y -18 (its own OnUpdate)
+│   └─ DielFrame          Forever only (Diel.lua): the day / night badge, 42 x 42 ring + 33 x 33 sun or
+│                         moon, CENTER of MinimapContainer +55, +86, frame level 5
+├─ InstanceDifficulty     (MinimapInstanceDifficulty.lua)
+└─ GamepadButtons, GamepadHudBackground
+GameTimeFrame             the calendar button 23 x 23, TOPLEFT -> ZoneTextButton TOPRIGHT -4
+AddonCompartmentFrame     the addon menu 23 x 22, under GameTimeFrame (parent MinimapCluster)
+TimeManagerClockButton    THE CLOCK (Blizzard_TimeManager, loads on demand), parent MinimapCluster;
+                          Forever pins it inside the header plate: RIGHT -> ZoneTextButton RIGHT -3,-1;
+                          text TimeManagerClockTicker
+HybridMinimap             (Blizzard_HybridMinimap) indoor / special maps: its own MapCanvas with a
+                          round CircleMask (Interface\CharacterFrame\TempPortraitAlphaMask)
+```
+
+No frame here uses a secure template or is marked protected in the XML. The risk is Edit Mode,
+which owns `MinimapCluster`'s position and size (§7).
+
+## 2. The border artwork
+
+`Camelot/Minimap.lua`, `UpdateMinimapConfig` (it runs at load and whenever the "rotate minimap"
+setting changes):
+
+| Mode | Border (MinimapCompassTexture) | Underlay | Mask (on Minimap) |
+|---|---|---|---|
+| Fixed north | `UI-HUD-Minimap-Frame` | none | `ui-hud-minimap-frame-generic-mask` |
+| Rotating | `UI-HUD-Minimap-Frame-Pointer` | `UI-HUD-Minimap-Frame-Circle` | same |
+
+The code asks for these plain names. Forever's client resolves them to its own `-c60` art: the
+table also lists retail's art under the same plain names, at another size (438 x 460).
+`MinimapContainer` is sized from `GetAtlasInfo`, and Forever's minimap is 253 across, so the client
+must be returning the `-c60` versions. To be confirmed in game (§9.1).
+
+Forever's minimap art, file **8026705** (512 x 512; at 2x, file **8026708**, 1024 x 1024):
+
+| Atlas (-c60) | Size | 1x: L, R, T, B in 8026705 | What it is |
+|---|---|---|---|
+| ui-hud-minimap-frame | 253 x 253 | 1, 254, 1, 254 | the ring with the north triangle (fixed mode) |
+| ui-hud-minimap-frame-circle | 253 x 253 | 256, 509, 1, 254 | the plain ring (rotating mode's underlay) |
+| ui-hud-minimap-frame-pointer | 253 x 253 | 1, 254, 256, 509 | the north triangle alone (rotates) |
+| ui-hud-minimap-header-button | 152 x 23 | 256, 408, 256, 279 | the header plate: dark bar, bronze rim, rounded ends |
+| ui-hud-minimap-calendar-button | 23 x 23 | 410, 433, 256, 279 | calendar |
+| ui-hud-minimap-tracking-button | 23 x 23 | 435, 458, 256, 279 | tracking (magnifier) |
+| ui-hud-minimap-addon-indicator | 23 x 22 | 460, 483, 256, 278 | addon menu |
+| ui-hud-minimap-frame-cycle | 42 x 42 | 256, 298, 281, 323 | small ring (day / night badge, event button) |
+| ui-hud-minimap-daycycle / nightcycle | 33 x 33 | 256, 289, 325, 358 / 360, 393 | sun / moon |
+| ui-hud-minimap-mail-icon | 32 x 24 | 256, 288, 395, 419 | mail |
+| ui-hud-minimap-frame-generic-mask | 256 x 256 | file **8187590** | the round mask |
+
+Shared with retail, in file 4618651: `ui-hud-minimap-zoom-in/-out` (and their down/mouseover
+versions), `ui-hud-minimap-arrow-*` (the player arrow and edge arrows), `ui-hud-minimap-mail-*`, and
+the `ui-hud-minimap-button-nineslice-*` set (a retail button style, not Forever's look).
+
+**The ring's cross-section** (the band is the same all the way round; lighting is baked in, so the
+top is brightest and the bottom darkest). At 1x, from outside in:
+
+- 4 px soft shadow;
+- 8 px bronze band: 5 px of lighter bronze with a bright highlight line, then 3 px of dark inner rim;
+- 4 px soft inner shadow.
+
+At 2x, 28 texels. The ring's band sits over the map's edge by about 6 UI units: band inner radius
+≈ 93, map radius 99.
+
+## 3. The mask
+
+`Minimap:SetMaskTexture("ui-hud-minimap-frame-generic-mask")` is set by `UpdateMinimapConfig`, so
+it is set again at load and on every change of "rotate minimap".
+
+- **Main map.** A square mask on Minimap gives a square map. Siobi UI's earlier build
+  (`Minimap:SetMaskTexture("Interface\\Buttons\\WHITE8X8")`) did this in Forever, and it stayed
+  square when re-applied after `UpdateMinimapConfig`.
+- **Indoor and special maps.** `HybridMinimap.MapCanvas` has its own round `CircleMask`; it needs a
+  square texture too.
+- **Clicks.** `Minimap:OnClick` only pings inside a circle of half the map's width, so the corners
+  of a square map wouldn't ping without help.
+
+## 4. Zoom, rotation, the player arrow, indicators
+
+- **Zoom.** Mouse wheel (`Minimap:OnMouseWheel` → `Minimap_ZoomIn/Out` → `Minimap:SetZoom`). Plus
+  buttons that show while the mouse is over the map, anchored at fixed offsets from the map's
+  centre for the ring (88,-68 and 72,-84): on a square they'd float inside the map, so they need
+  new places at the bottom-right corner.
+- **Rotation.** The CVar `rotateMinimap` (also an Edit Mode setting). The client rotates the map
+  itself; Forever only swaps the border art and keeps the triangle as `-pointer`.
+- **Player arrow, blips, edge arrows.** Drawn by the client inside the Minimap frame (the
+  `ui-hud-minimap-arrow-*` atlases); the mask clips them. Whether the client keeps edge arrows on a
+  circle or follows a square mask needs checking in game (§9.4).
+- **Tracking.** `MinimapCluster.Tracking.Button`. **Mail and crafting orders:**
+  `MinimapCluster.IndicatorFrame`.
+- **Other addons' buttons** (LibDBIcon and others) are placed by `GetMinimapShape()` when it's
+  defined; returning `"SQUARE"` makes them follow a square edge.
+
+## 5. Can the original border be reused on a square map?
+
+**Yes for the edges, with one limit; no for the corners as they are.**
+
+- **The ring can't be stretched into a square.** It's a circle; stretching a circle doesn't make
+  straight sides.
+- **The edges can be its own pixels.** Each side of the ring is, at its middle, a straight
+  cross-section of the band, the same material across its whole length. A texture pointed at
+  Forever's own minimap file, with texture coordinates on a 1-texel slice through the middle of
+  the ring's top (or bottom, left, right), stretched along a straight edge, draws that side's exact
+  bronze, highlight, dark rim and shadows. Each edge takes its slice from the matching side of the
+  ring, so the baked lighting stays the same. This is done live with `SetTexture`/`SetAtlas` and
+  `SetTexCoord`; no Blizzard file is copied.
+- **The ring has no corners.** Forever has no corner piece for this border. The choices:
+  - **(a) Mitred corners.** Each edge is cut at 45° where they meet (a mask on each edge), like a
+    picture frame. Every pixel is still Forever's; the cut needs a tiny diagonal mask texture we
+    make, which is not artwork.
+  - **(b) Corner bosses.** Forever's own small ring (`frame-cycle`, the day/night badge's ring) sits
+    on each corner over the joint.
+  - **(c) Plain overlap.** Simplest, but a visible step at each corner.
+- **The north triangle.** `frame-pointer` art, reused as is on the top edge (fixed north), as on
+  the round frame.
+- **Header and clock tab.** `header-button`, Forever's own plate, in three parts: rounded ends kept,
+  the middle stretched to any width.
+- **The limit: border size.** The band's thickness is set by the art. "Border size" can only scale
+  the whole band (it gets thicker and softer), so it would have a small range, and is only offered
+  if it still looks right.
+
+The demonstration images (sent separately, not kept in the repository because they're made of
+Blizzard's art) are:
+
+1. the default round minimap rebuilt from Forever's own atlas data and layout code;
+2. the four slices marked on the ring;
+3. a feasibility square made only from those slices and the header plate (mitred corners, triangle
+   and sun reused).
+
+## 6. Proposed approach (Milestone 2 onward)
+
+- **Keep Blizzard's own frames.** The real Minimap stays the map: no copy, no static picture.
+  Inside `MinimapCluster` we resize and re-anchor (Minimap, MinimapContainer, MinimapBackdrop),
+  never replace.
+- **Square mask on both maps.** Set it on Minimap and on HybridMinimap's CircleMask; hook (post-hook
+  only) `MinimapCluster:UpdateMinimapConfig` to put it back each time Blizzard sets the round one;
+  `GetMinimapShape()` returns `"SQUARE"`.
+- **Border.** Hide `MinimapCompassTexture` and its underlay; draw the four edges from the ring's
+  slices (live texture coordinates); corners as you choose (§5); keep the north triangle (and, when
+  rotating, Forever's own pointer behaviour); keep the day/night badge (re-anchored to a corner).
+- **Header.** The existing `ZoneTextButton`, re-anchored and widened (three-part plate), the zone
+  centred.
+- **Clock tab.** The existing `TimeManagerClockButton`, moved into a plate under the map, joined to
+  the frame (after Blizzard_TimeManager loads). No second clock, no new update handlers.
+- **Clicks.** Ping in the corners with a hook, so the original click handling still runs.
+- **Moving and sizing.** Moving stays Edit Mode's (native, no taint): Edit Mode's minimap
+  position. Siobi Minimap's own size, shape and offsets go on top of it. Our own free mover
+  instead would mean taking `MinimapCluster` away from Edit Mode, which risks taint and is not
+  recommended.
+- **Rectangular shapes.** Keep the Minimap square at the larger side and crop it with a
+  rectangular mask, so the map never stretches. Whether the client accepts a non-square Minimap
+  without stretching is unknown (§9.5).
+
+## 7. Risks and compatibility
+
+- **Edit Mode.** It sets `MinimapCluster`'s position, Size (it scales `MinimapContainer`) and
+  "header underneath" (it re-anchors the header, the container and the indicators), and re-applies
+  them on every layout load. Our layout re-applies after Edit Mode's (hooks), and we never call
+  Edit Mode's own functions. Forever replaces `MinimapCluster.SetEditModeScale` (Diel.lua); we
+  leave it alone.
+- **Rotating map in a square.** The client may draw the map only inside a circle when rotating,
+  leaving empty corners (§9.3).
+- **Edge arrows** may still sit on a circle inside the square (§9.4).
+- **PlayerCoords** has Blizzard's own OnUpdate; we only re-anchor it.
+- **Other minimap addons.** Anything that also sets the minimap's mask or shape (SexyMap,
+  FlareUI's minimap, Basic Minimap, ...) conflicts: detect them and stand aside, with a note in the
+  report. LibDBIcon buttons follow `GetMinimapShape`. Questie and other map-pin addons draw through
+  the minimap API and shouldn't care about the shape.
+- **The atlas names** may not resolve to `-c60` everywhere; checked in §9.1.
+
+## 8. What changes in Blizzard's UI (planned)
+
+Only the minimap cluster's own parts:
+
+- the mask (Minimap and HybridMinimap);
+- the border textures (hidden, ours drawn instead from the same art);
+- sizes and anchors of Minimap, MinimapContainer, MinimapBackdrop, ZoneTextButton, the zoom
+  buttons, IndicatorFrame, GameTimeFrame, AddonCompartmentFrame, DielFrame, PlayerCoords and
+  TimeManagerClockButton;
+- `GetMinimapShape`.
+
+Turning Siobi Minimap off puts them back after a /reload.
+
+## 9. To confirm in game before Milestone 2
+
+1. `/dump C_Texture.GetAtlasInfo("UI-HUD-Minimap-Frame")`: expect width 253 and file 8026705 (or
+   8026708), meaning Forever's `-c60` art.
+2. `/dump C_Texture.GetAtlasInfo("ui-hud-minimap-header-button")`: expect 152 x 23.
+3. Rotating map with a square mask: are the corners filled?
+4. Edge arrows (a quest or a party member far away): on the square's edge, or on a circle inside?
+5. A non-square Minimap size: does the map stretch?
+
+Items 3–5 need a test build (Milestone 2's first build includes a probe for them).
