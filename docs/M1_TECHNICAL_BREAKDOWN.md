@@ -230,3 +230,21 @@ Turning Siobi Minimap off puts them back after a /reload.
 5. A non-square Minimap size: does the map stretch?
 
 Items 3–5 need a test build (Milestone 2's first build includes a probe for them).
+
+## 10. Decisions (after Milestone 1)
+
+- **Corners: soft rounded,** radius 20 UI units. Forever has no corner art for this border, so these
+  four pieces are the only artwork the addon ships: `art-source/corners.py` draws them (not copied)
+  from the band's measured layout and tones per side, each corner blending its two sides' lighting,
+  with a fine grain along the band. Output `Media/Corners.tga` (128 x 128, 2 texels per UI unit).
+  Checked against Forever's real edges at the joints: no step in colour, highlight or shadow.
+- **The etched marks are kept.** The plain ring has six notches across its band, at 35°, 153.5°,
+  183°, 232.5°, 289° and 328° (counter-clockwise from 3 o'clock). In game each is a small cut-out of
+  the ring itself (texture coordinates), turned to lie along its straight edge with `SetRotation`,
+  placed where a line from the centre through the notch meets the square, and blended in with a
+  soft round mask (a technical mask, not artwork).
+- **It sits well with Hereabouts.** Default frame width **265 UI units** (map 235): exactly
+  Hereabouts' default visible width (235 list + padding + border), so the two line up when
+  Hereabouts hangs under the minimap. Both use bronze (Hereabouts' border tint 0.86, 0.66, 0.36), and
+  the clock tab's plate (Forever's header plate) matches Hereabouts' XP/h and gold bars in kind.
+- **The header plate** is cut by its own slice margins (88 / 88 texels at 2x), as the client reports.
