@@ -277,3 +277,28 @@ Textures:
 
 Not yet (Milestone 3): the header and the clock tab. Blizzard's header still sits above the map as
 before; with the wider map it may sit off-centre until then.
+
+## 12. 0.1.1: fixes after the first look in game
+
+What the first in-game screenshot showed, and what changed:
+
+- **Edit Mode's box didn't match the frame.** Blizzard sizes `MinimapCluster` (a ResizeLayoutFrame)
+  to all its parts plus `widthPadding` 20, and puts the header and map 10 right of its middle (the
+  round ring's art isn't centred). Now a post-hook on `MinimapCluster:Layout` sizes the cluster to
+  exactly the header's row (30) and the frame (265, times Edit Mode's size), and the container and
+  `ZoneTextButton` are centred (`TOP` x 0, or `BOTTOM` with the header underneath). The tracking
+  button, the calendar and the clock hang off `ZoneTextButton`, so the whole row is centred.
+- **The etched marks looked jagged.** 0.1.0 cut each notch out of the round ring and turned it; a
+  curved cut never lines up with a straight band. Now each mark is `Media/Mark.tga`
+  (`art-source/marks.py`): a drawn notch (a V cut running into a slit, dark, with a lit flank) laid
+  over the square's own live band, turned in exact quarter turns. Only the cut is the addon's art;
+  the band under it is still Forever's. `Media/SoftDot.tga` is gone.
+- **Minimap buttons sat inside the map.** LibDBIcon-1.0 places a button by asking
+  `GetMinimapShape()`, but only when it's made or moved; ours said "SQUARE" at login, after most
+  buttons were made. Now it's said at our ADDON_LOADED, and at login (and the first loading screen)
+  LibDBIcon re-places its buttons itself (`lib:SetButtonRadius(lib.radius)`, which keeps the radius).
+  Their saved places are kept; the default (225 degrees) is the lower-left corner.
+- **Coordinates sat outside the frame.** `MinimapContainer.PlayerCoords` now sits inside, at the
+  map's bottom middle (10 up), above the frame's level, over a dark backing (black at 50%, as
+  Hereabouts') shown only while Blizzard's text isn't empty (post-hooks on its `SetText` and
+  `SetFormattedText`).

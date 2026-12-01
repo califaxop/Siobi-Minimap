@@ -8,6 +8,8 @@ ns.MAP = 235            -- the map's side: with the frame, 265 across, Hereabout
 ns.BAND = 21            -- the band and its soft shadows, across (42 texels of Forever's 2x ring)
 ns.OVERLAP = 6          -- the band covers the map's edge by this much, as Forever's ring does
 ns.RADIUS = 20          -- the frame's outer corner radius (Media/Corners.tga)
+ns.BAND_MID = 10.75     -- the band's middle, in from the frame's outside (6 clear + 7 shadow + 17 / 2 texels)
+ns.HEADER = 30          -- the header's row over the frame (Blizzard's own offset for the map)
 
 ns.DEFAULTS = { enabled = true }
 

@@ -36,7 +36,14 @@ function ns.Probe(arg)
   add("on: " .. tostring(ns.db and ns.db.enabled) .. ", square applied: " .. tostring(ns.Square.applied))
   add(Atlas("UI-HUD-Minimap-Frame-Circle"))
   add(Atlas("UI-HUD-Minimap-Frame-Pointer"))
-  add("edges from the ring: " .. tostring(ns.Border.ok ~= false) .. ", marks blended (mask): " .. tostring(ns.Border.masked or false))
+  add("edges from the ring: " .. tostring(ns.Border.ok ~= false) .. ", marks: " .. tostring(ns.Border.frame and #ns.Border.frame.marks or 0))
+  local c = MinimapCluster
+  if c then
+    local cs = c.MinimapContainer and c.MinimapContainer:GetScale() or 1
+    add(format("Edit Mode box (the cluster): %d x %d, frame %d x %d (size %d%%)", c:GetWidth() + 0.5, c:GetHeight() + 0.5,
+      (ns.Border.frame and ns.Border.frame:GetWidth() or 0) * cs + 0.5, (ns.Border.frame and ns.Border.frame:GetHeight() or 0) * cs + 0.5, cs * 100 + 0.5))
+  end
+  add("coordinates inside the frame: " .. tostring(ns.Square.coords or false) .. ", minimap buttons: " .. tostring(ns.Square.buttons or "not checked"))
   if m then add(format("map %d x %d, shape asked by other addons: %s", m:GetWidth(), m:GetHeight(), tostring(GetMinimapShape and GetMinimapShape()))) end
   local ok, rot = pcall(GetCVar, "rotateMinimap")
   add("rotate minimap: " .. tostring(ok and rot))

@@ -38,7 +38,7 @@ hooksecurefunc = function(t, name, fn) local orig = t[name]; rawset(t, name, fun
 GetCVar = function(n) return MOCK.cvars[n] end
 GetCursorPosition = function() return MOCK.cursor[1], MOCK.cursor[2] end
 GetBuildInfo = function() return "1.60.1", "71139", "", 16001 end
-C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.0" end }
+C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.1" end }
 SlashCmdList = {}
 format = string.format
 PRINTS = {}
@@ -55,6 +55,22 @@ MinimapBackdrop = obj("MinimapBackdrop")
 MinimapCompassTexture = obj("MinimapCompassTexture"); MinimapCompassTextureUnderlay = obj("MinimapCompassTextureUnderlay")
 MinimapCluster = obj("MinimapCluster")
 MinimapCluster.MinimapContainer = obj("MinimapContainer")
+MinimapCluster.ZoneTextButton = obj("ZoneTextButton")
+MinimapCluster.MinimapContainer.PlayerCoords = obj("PlayerCoords")
+MinimapCluster.MinimapContainer.PlayerCoords.CoordText = obj("CoordText")
+MOCK.methods.SetText = function(s, t) s._text = t end
+MOCK.methods.SetFormattedText = function(s, f, ...) s._text = string.format(f, ...) end
+MOCK.methods.GetText = function(s) return s._text end
+MOCK.methods.SetVertexColor = function() end
+-- Blizzard's ResizeLayoutFrame Layout: the cluster to its parts' extents plus 20
+MinimapCluster.Layout = function(self) self:SetSize(285, 300) end
+-- LibDBIcon-1.0, as far as we use it
+MOCK.placed = 0
+local DBIcon = { radius = 5, objects = { a = {}, b = {} } }
+function DBIcon:SetButtonRadius(r) self.radius = r; MOCK.placed = MOCK.placed + 2; MOCK.shapeSeen = GetMinimapShape and GetMinimapShape() end
+function DBIcon:GetButtonList() return { "a", "b" } end
+LibStub = function(name, silent) if name == "LibDBIcon-1.0" then return DBIcon end end
+unpack = unpack or table.unpack
 MinimapCluster.DielFrame = obj("DielFrame")
 -- Blizzard's own UpdateMinimapConfig: the round mask and frame, back at the atlas's size
 MinimapCluster.UpdateMinimapConfig = function(self)
@@ -65,7 +81,10 @@ MinimapCluster.UpdateMinimapConfig = function(self)
 end
 MinimapCluster.SetEditModeScale = function() end
 -- Edit Mode's "header underneath": Blizzard resets the container's points
-MinimapCluster.SetHeaderUnderneath = function(self, under) self.MinimapContainer:ClearAllPoints(); self.MinimapContainer:SetPoint("TOP", self, "TOP", 10, -30) end
+MinimapCluster.SetHeaderUnderneath = function(self, under)
+  self.MinimapContainer:ClearAllPoints(); self.MinimapContainer:SetPoint("TOP", self, "TOP", 10, -30)
+  self.ZoneTextButton:ClearAllPoints(); self.ZoneTextButton:SetPoint("TOP", self, "TOP", 10, 0)
+end
 function MOCK.Fire(e, ...) for _, f in ipairs(events[e] or {}) do if f._scripts.OnEvent then f._scripts.OnEvent(f, e, ...) end end end
 
 local ns = {}
@@ -117,20 +136,21 @@ test("corners: the addon's own pieces, one 42-texel box from each corner of Medi
   assert(near(c[1]._coords[2], 42 / 128) and near(c[4]._coords[1], 1 - 42 / 128) and c[1]._w == 21)
 end)
 
-test("etched marks: six, each on the edge a line through it meets, its cut turned to lie along that edge", function()
+test("etched marks: six drawn notches, each on the edge a line through it meets, turned a quarter at a time to that edge", function()
   local B = ns.Border
   -- 35 degrees meets the right edge, 92.8 up from the middle, moved in to the band's middle
   local x, y, normal = B.NotchPlace(132.5, 35)
-  assert(normal == 0 and near(x, 122, 1e-9) and near(y, 132.5 / math.cos(math.rad(35)) * math.sin(math.rad(35)), 1e-6), x .. " " .. y)
+  assert(normal == 0 and near(x, 132.5 - 10.75, 1e-9) and near(y, 132.5 * math.tan(math.rad(35)), 1e-6), x .. " " .. y)
   local _, _, n2 = B.NotchPlace(132.5, 289); assert(n2 == 270, "289 degrees: the bottom edge")
-  -- the cut: screen up runs along the band (the ring's tangent), screen right points out (its radius)
-  local ulx, uly, llx, lly, urx, ury = B.NotchCoords(0, 1, 0, 1, 35, -35)
-  local upx, upy = ulx - llx, -(uly - lly)        -- screen up, in the ring's own (y up) terms
-  local rx, ry = urx - ulx, -(ury - uly)           -- screen right
-  local t = math.rad(35)
-  assert(near(upx / math.sqrt(upx ^ 2 + upy ^ 2), -math.sin(t), 1e-6) and near(upy / math.sqrt(upx ^ 2 + upy ^ 2), math.cos(t), 1e-6), "up = along the band")
-  assert(near(rx / math.sqrt(rx ^ 2 + ry ^ 2), math.cos(t), 1e-6) and near(ry / math.sqrt(rx ^ 2 + ry ^ 2), math.sin(t), 1e-6), "right = outward")
-  assert(#SiobiMinimapFrame.marks == 6 and ns.Border.masked, "six, blended")
+  -- drawn for the top (outside up): on the right edge, the art's up must point screen right
+  local ulx, uly, llx, lly, urx, ury = B.MarkCoords(0)
+  assert(urx - ulx == 0 and ury - uly == -1, "screen right = the art's up")
+  ulx, uly, llx, lly, urx, ury = B.MarkCoords(180)
+  assert(urx - ulx == 0 and ury - uly == 1, "left edge: screen left = the art's up")
+  ulx, uly, llx, lly = B.MarkCoords(270)
+  assert(lly - uly == -1, "bottom edge: screen down = the art's up")
+  local m = SiobiMinimapFrame.marks
+  assert(#m == 6 and m[1]._tex:find("Media\\Mark$") and m[1]._w == 16)
 end)
 
 test("north triangle on a fixed map; hidden when the map turns (Blizzard's update re-checks)", function()
@@ -175,17 +195,44 @@ test("/smm probe reports without an error; rect and square switch the map's heig
   SlashCmdList.SIOBIMINIMAP("probe rect"); assert(Minimap._h == 170)
   SlashCmdList.SIOBIMINIMAP("probe square"); assert(Minimap._h == 235)
   assert(next(ns.errors) == nil, "no errors caught")
+  assert(text:find("Edit Mode box (the cluster): 265 x 295", 1, true), text)
 end)
 
-test("the map's container hangs from the cluster's right side (all on screen), top or bottom as Edit Mode's header setting says", function()
+test("Edit Mode's box is the header's row and the frame; header, frame and map share one middle, top or bottom", function()
   local c = MinimapCluster.MinimapContainer
   local p = c._points[1]
-  assert(p[1] == "TOPRIGHT" and p[2] == MinimapCluster and p[3] == "TOPRIGHT" and p[5] == -30, p[1])
+  assert(p[1] == "TOP" and p[2] == MinimapCluster and p[4] == 0 and p[5] == -30, p[1])
+  local z = MinimapCluster.ZoneTextButton._points[1]
+  assert(z[1] == "TOP" and z[4] == 0, "header centred")
+  assert(MinimapCluster._w == 265 and MinimapCluster._h == 295, MinimapCluster._w .. " x " .. MinimapCluster._h)
+  MinimapCluster:Layout()   -- Blizzard re-sizes it to its parts + 20
+  assert(MinimapCluster._w == 265 and MinimapCluster._h == 295, "ours again after Blizzard's Layout")
   MinimapCluster:SetHeaderUnderneath(true)
   p = c._points[1]
-  assert(#c._points == 1 and p[1] == "BOTTOMRIGHT" and p[5] == 30, "after Blizzard's reset: " .. p[1])
+  assert(#c._points == 1 and p[1] == "BOTTOM" and p[5] == 30, "after Blizzard's reset: " .. p[1])
+  z = MinimapCluster.ZoneTextButton._points
+  assert(#z == 1 and z[1][1] == "BOTTOM" and z[1][4] == 0)
   MinimapCluster:SetHeaderUnderneath(false)
-  assert(c._points[1][1] == "TOPRIGHT")
+  assert(c._points[1][1] == "TOP")
+  c._scale = 0.8; MinimapCluster:SetEditModeScale(0.8)
+  assert(near(MinimapCluster._w, 212) and near(MinimapCluster._h, 242), "Edit Mode's size setting: " .. MinimapCluster._w)
+  c._scale = 1; MinimapCluster:SetEditModeScale(1)
+end)
+
+test("coordinates: inside the frame at the map's bottom middle, over a dark backing only while there's text", function()
+  local pc = MinimapCluster.MinimapContainer.PlayerCoords
+  local p = pc._points[1]
+  assert(p[1] == "BOTTOM" and p[2] == Minimap and p[4] == 0 and p[5] == 10)
+  local back = ns.Square.coordsBack
+  pc.CoordText:SetFormattedText("%.1f, %.1f", 50.6, 27.2)
+  assert(back._shown, "backing with text")
+  pc.CoordText:SetText("")
+  assert(not back._shown, "no backing without")
+end)
+
+test("minimap buttons (LibDBIcon): placed again by LibDBIcon itself once the shape is SQUARE", function()
+  assert(MOCK.placed >= 2 and MOCK.shapeSeen == "SQUARE" and DBIcon.radius == 5, "radius kept")
+  assert(ns.Square.buttons == "2 placed again", tostring(ns.Square.buttons))
 end)
 
 test("off: saved for the next /reload", function()
