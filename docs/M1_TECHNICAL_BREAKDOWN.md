@@ -334,3 +334,29 @@ What the first in-game screenshot showed, and what changed:
   beside it. The other five are unchanged.
 - **Zoom buttons.** Centred on the right border's inner edge line (the map's edge, x = 117.5 from
   its middle), stacked at the middle of that side (+ at y 7, - at y -8, the hit area between).
+
+## 15. 0.1.4: a simpler frame (your call after the fourth look in game)
+
+Forever's ring band, the corner pieces, the etched marks and the north triangle are gone
+(`Media/Corners.tga`, `Media/Marks.tga` and `art-source/` removed). Instead:
+
+- **The border is Hereabouts' own:** the game's tooltip border (`Interface\Tooltips\UI-Tooltip-Border`)
+  tinted bronze (0.86, 0.66, 0.36), at edge size 18 (Hereabouts' list uses 16), so the two sit
+  flush. The frame is still 265 across, Hereabouts' default width.
+- **No empty corners.** The map is 255 and reaches 5 under the border's inner side all round; its
+  mask (`Media/MapMask.tga`, a white square with 7-texel rounded corners) rounds its corners to the
+  border's, and a dark tooltip background on a frame just under the map fills whatever the rounding
+  leaves. The indoor map's mask gets the same.
+- **The header's buttons are inside the frame, top left,** clear of the border (6 for the
+  border's line + 4): `ZoneTextButton` is anchored to the frame's top left, offset right by the
+  tracking button's width (it hangs off the plate's left); the calendar, clock and mail follow
+  their Blizzard anchors to the plate; the add-on button sits right of the calendar. All are raised
+  above the frame's level, again after `UpdateMinimapConfig` (which sets the plate to level 10) and
+  when `Blizzard_TimeManager` loads (the clock sets level 11 itself). The row is 228 wide of 265.
+  Edit Mode's "header underneath" no longer moves anything; the row stays top left.
+- **Edit Mode's box is exactly the frame** (265 x 265, times Edit Mode's size): there's no header
+  row above it now.
+- **The day / night badge** sits inside the top right corner, under the header's row.
+- **Zoom buttons** sit inside the frame at the middle of its right side, clear of the border's
+  line, and stay shown (a post-hook on `Minimap:OnLeave`, which hides them, shows them again).
+- **Coordinates** sit at the map's bottom middle, their box clear of the border.

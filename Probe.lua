@@ -34,9 +34,7 @@ function ns.Probe(arg)
   add(format("Siobi Minimap %s, build %s", tostring(C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ns.name, "Version")),
     tostring(select(2, GetBuildInfo()))))
   add("on: " .. tostring(ns.db and ns.db.enabled) .. ", square applied: " .. tostring(ns.Square.applied))
-  add(Atlas("UI-HUD-Minimap-Frame-Circle"))
-  add(Atlas("UI-HUD-Minimap-Frame-Pointer"))
-  add("edges from the ring: " .. tostring(ns.Border.ok ~= false) .. ", marks: " .. tostring(ns.Border.frame and #ns.Border.frame.marks or 0))
+  add("border (the game's tooltip border, bronze): " .. tostring(ns.Border.ok or false) .. ", header inside top left: " .. tostring(ns.Square.header or false))
   local c = MinimapCluster
   if c then
     local cs = c.MinimapContainer and c.MinimapContainer:GetScale() or 1

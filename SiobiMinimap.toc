@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: Siobi Minimap
-## Notes: WoW Forever's own minimap, made square: Forever's minimap border, your zone on top, the clock underneath.
+## Notes: WoW Forever's own minimap, made square, in a bronze border that sits flush with Hereabouts.
 ## IconTexture: Interface\AddOns\SiobiMinimap\Media\Logo
 ## Author: CalifaxOP
-## Version: 0.1.3
+## Version: 0.1.4
 ## SavedVariables: SiobiMinimapDB
 ## OptionalDeps: Blizzard_HybridMinimap, Blizzard_TimeManager
 ## X-Curse-Project-ID: 1845404

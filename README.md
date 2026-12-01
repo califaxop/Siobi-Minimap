@@ -1,14 +1,14 @@
 # Siobi Minimap
 
-A square, resizable minimap for World of Warcraft: Forever that keeps Forever's own minimap look,
-with your zone on top and the clock in a tab underneath.
+A square, resizable minimap for World of Warcraft: Forever, framed to sit flush with Hereabouts'
+quest list: the same bronze border, the same width.
 
-It isn't a new interface: it's Forever's own minimap, made square, as if Blizzard had offered a
-square option. The border is drawn from Forever's own minimap art at runtime (nothing of Blizzard's
-is copied into the addon), and the map, tracking, zoom, rotation, mail and other addons' minimap
-buttons keep working as normal.
+It isn't a new map: it's Forever's own minimap, made square. The zone, clock, calendar, tracking and
+add-on buttons sit inside the frame at its top left, and the map, tracking, zoom, rotation, mail and
+other addons' minimap buttons keep working as normal (other addons' buttons are gathered into
+Blizzard's add-on button by default).
 
-**Status:** in development. Not released yet. 0.1.3 is the current test build (Milestone 2: the square map
+**Status:** in development. Not released yet. 0.1.4 is the current test build (Milestone 2: the square map
 and its frame).
 
 ## Commands

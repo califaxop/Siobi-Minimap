@@ -1,6 +1,7 @@
 -- Making Blizzard's own minimap square (docs/M1_TECHNICAL_BREAKDOWN.md §3, §4, §6). Nothing is
 -- replaced: the real Minimap keeps drawing the map, the player arrow, pins and tracking; it only
--- gets a square mask and a square size, and Forever's round frame is hidden for ours (Border.lua).
+-- gets a square mask (its corners rounded to the border's) and a square size, and Forever's round
+-- frame is hidden for ours (Border.lua).
 -- Blizzard puts the round mask and frame back in MinimapCluster:UpdateMinimapConfig (at load and
 -- whenever "rotate minimap" changes), so a hook (it runs after Blizzard's code, changing none of
 -- it) puts ours back each time.
@@ -8,13 +9,8 @@ local _, ns = ...
 local Q = {}
 ns.Square = Q
 
-local SQUARE = "Interface\\Buttons\\WHITE8X8"
+local SQUARE = "Interface\\AddOns\\SiobiMinimap\\Media\\MapMask"   -- a square, its corners rounded
 Q.applied = false
-
-local function Rotating()
-  local ok, v = pcall(GetCVar, "rotateMinimap")
-  return ok and v == "1"
-end
 
 -- Forever's round frame: hidden (alpha 0, so Blizzard's own Show / SetAtlas calls change nothing)
 local function HideRound()
@@ -24,16 +20,21 @@ local function HideRound()
   end
 end
 
--- the day / night badge (Forever's DielFrame) on the frame's top right corner, as it sits on the
--- ring's upper right. Forever scales it against the minimap's Edit Mode size; the offset follows.
+-- the day / night badge (Forever's DielFrame): inside the frame's top right corner, under the
+-- header's row, clear of the border. Forever scales it against the minimap's Edit Mode size; the
+-- offset follows.
+local DIEL = 42
 local function PlaceDiel()
   local diel = MinimapCluster and MinimapCluster.DielFrame
   local f = ns.Border.frame
   if not (diel and f) then return end
   local s = diel:GetScale()
   if not s or s <= 0 then s = 1 end
+  local x = ns.LINE + ns.PAD + DIEL / 2
+  local y = ns.LINE + ns.PAD + Q.rowHeight + ns.PAD + DIEL / 2
   diel:ClearAllPoints()
-  diel:SetPoint("CENTER", f, "TOPRIGHT", -22 / s, -22 / s)
+  diel:SetPoint("CENTER", f, "TOPRIGHT", -x / s, -y / s)
+  diel:SetFrameLevel(f:GetFrameLevel() + 4)
 end
 
 -- the indoor / special map (Blizzard_HybridMinimap) has its own round mask
@@ -46,39 +47,51 @@ local function SquareHybrid()
 end
 
 -- The cluster (Edit Mode's minimap box) is sized by Blizzard to all its parts plus 20 of padding,
--- and the header and the map sit 10 right of its middle (the round ring's art isn't centred). Ours
--- is: the box is exactly the header's row and the frame, and the header, the frame and the map all
--- share one middle. Edit Mode's "header underneath" puts the row at the bottom; that's followed.
--- (Blizzard re-sizes the cluster in its Layout and re-places these in SetHeaderUnderneath; hooks put
--- ours back after each, changing none of Blizzard's code.)
+-- with a header row above the map. Ours is exactly the frame: the header's buttons (tracking, the
+-- zone, the clock, the calendar, the add-on button, the mail) sit inside it, at its top left, clear
+-- of the border. (Blizzard re-sizes the cluster in its Layout and re-places the header in
+-- SetHeaderUnderneath and UpdateMinimapConfig; hooks put ours back after each, changing none of
+-- Blizzard's code. Edit Mode's "header underneath" has nothing to move: the row stays top left.)
 Q.headerUnderneath = false
-local function Outer() return ns.MAP + 2 * (ns.BAND - ns.OVERLAP) end
+Q.rowHeight = 23                 -- the zone's plate (152 x 23): the row's height
+local function Outer() return ns.OUTER end
 
 local function PlaceContainer(container)
-  local scale = container:GetScale()
-  if not scale or scale <= 0 then scale = 1 end
   container:ClearAllPoints()
-  if Q.headerUnderneath then
-    container:SetPoint("BOTTOM", MinimapCluster, "BOTTOM", 0, ns.HEADER / scale)
-  else
-    container:SetPoint("TOP", MinimapCluster, "TOP", 0, -ns.HEADER / scale)
-  end
+  container:SetPoint("TOP", MinimapCluster, "TOP", 0, 0)
 end
 
-local function PlaceHeader()
-  local z = MinimapCluster.ZoneTextButton
-  if not z then return end
+local function Raise(frame, level) if type(frame) == "table" and frame.SetFrameLevel then frame:SetFrameLevel(level) end end
+
+function Q.PlaceHeader()
+  local c, f = MinimapCluster, ns.Border.frame
+  local z = c and c.ZoneTextButton
+  if not (z and f) then return end
+  local level = f:GetFrameLevel() + 4
+  -- the tracking button hangs off the plate's left (Blizzard's anchor): the plate goes right by its
+  -- width so the button's own left edge lands clear of the border
+  local t = type(c.Tracking) == "table" and c.Tracking or nil
+  local tb = t and type(t.Button) == "table" and t.Button or nil
+  local tw = t and t:GetWidth() or 0
+  local bw = tb and tb:GetWidth() or tw
+  local left = ns.LINE + ns.PAD + tw / 2 + math.max(tw, bw) / 2
+  local h = z:GetHeight()
+  if h and h > 0 then Q.rowHeight = h end
   z:ClearAllPoints()
-  if Q.headerUnderneath then z:SetPoint("BOTTOM", MinimapCluster, "BOTTOM", 0, 8)
-  else z:SetPoint("TOP", MinimapCluster, "TOP", 0, 0) end
-  -- the add-on button: Blizzard hangs it under the calendar, where the wider frame covers it. It
-  -- joins the header's row instead, right of the calendar.
+  z:SetPoint("TOPLEFT", f, "TOPLEFT", left, -(ns.LINE + ns.PAD))
+  Raise(z, level); Raise(t, level); Raise(tb, level + 1)
+  Raise(_G.GameTimeFrame, level)
+  Raise(c.IndicatorFrame, level)
+  Raise(_G.TimeManagerClockButton, level + 1)
+  -- the add-on button: Blizzard hangs it under the calendar; it joins the row, right of the calendar
   local ac, cal = _G.AddonCompartmentFrame, _G.GameTimeFrame
   if ac and cal then
     ac:ClearAllPoints()
     ac:SetPoint("LEFT", cal, "RIGHT", 1, 0)
+    Raise(ac, level)
     Q.compartment = true
   end
+  Q.header = true
 end
 
 local fitting = false
@@ -90,22 +103,23 @@ function Q.FitCluster()
   local s = container:GetScale()
   if not s or s <= 0 then s = 1 end
   local side = Outer() * s
-  c:SetSize(side, ns.HEADER + side)
+  c:SetSize(side, side)
   fitting = false
 end
 
 -- The player's coordinates (Blizzard's own MinimapCluster.MinimapContainer.PlayerCoords, shown by
--- the "minimap coordinates" setting): inside the frame, at the map's bottom middle, in a small box
+-- the "minimap coordinates" setting): inside the frame, at the map's bottom middle (clear of the
+-- border), in a small box
 -- drawn like Hereabouts' session bars (the game's tooltip border, tinted bronze, over a dark
 -- background) so they read on any ground. Blizzard still writes the text.
-local BRONZE = { 0.86, 0.66, 0.36 }
+local BRONZE = ns.Border.BRONZE
 local function PlaceCoords()
   local container = MinimapCluster and MinimapCluster.MinimapContainer
   local pc = container and container.PlayerCoords
   local f = ns.Border.frame
   if not (pc and f) then return end
   pc:ClearAllPoints()
-  pc:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, ns.OVERLAP + 5)
+  pc:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, (ns.LINE - ns.INSET) + ns.PAD + 5)   -- the box reaches 5 below the text
   pc:SetFrameLevel(f:GetFrameLevel() + 3)
   if not Q.coordsBack then
     local back = CreateFrame("Frame", "SiobiMinimapCoords", container, BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -131,14 +145,20 @@ local function PlaceCoords()
   Q.coords = true
 end
 
--- Blizzard's zoom buttons (+ and -, shown while the mouse is over the map) are placed for the round
--- map's lower right, which is inside the square. They go on the right border's inner edge line (the
--- map's own edge, where the band's inner side meets it), stacked at the middle of that side, with the
--- patch of map that keeps them shown while the mouse moves onto them.
+-- Blizzard's zoom buttons (+ and -) are placed for the round map's lower right, and shown only
+-- while the mouse is over the map. They go inside the frame at the middle of its right side, clear
+-- of the border, and stay shown (Blizzard hides them when the mouse leaves the map; a post-hook on
+-- that shows them again).
+local ZOOM_W = 17
+local function ShowZoom()
+  local m = _G.Minimap
+  if m and m.ZoomIn then m.ZoomIn:Show() end
+  if m and m.ZoomOut then m.ZoomOut:Show() end
+end
 local function PlaceZoom()
   local m, f = _G.Minimap, ns.Border.frame
   if not (m and f) then return end
-  local x = ns.MAP / 2                         -- the border's inner edge, from the map's middle
+  local x = ns.MAP / 2 - (ns.LINE - ns.INSET) - ns.PAD - ZOOM_W / 2   -- clear of the border's line
   local level = f:GetFrameLevel() + 3
   for key, y in pairs({ ZoomIn = 7, ZoomOut = -8, ZoomHitArea = 0 }) do
     local b = m[key]
@@ -148,6 +168,7 @@ local function PlaceZoom()
       if key ~= "ZoomHitArea" then b:SetFrameLevel(level) end
     end
   end
+  ShowZoom()
   Q.zoom = true
 end
 
@@ -210,11 +231,9 @@ function Q.Apply()
   local container = MinimapCluster and MinimapCluster.MinimapContainer
   if container then container:SetSize(outer, outer); PlaceContainer(container) end
   if MinimapBackdrop then MinimapBackdrop:SetSize(outer, outer) end
-  PlaceHeader()
+  Q.PlaceHeader()
   Q.FitCluster()
   HideRound()
-  ns.Border.SetRotating(Rotating())
-  ns.Border.Layout()
   PlaceDiel()
   PlaceCoords()
   PlaceZoom()
@@ -259,6 +278,7 @@ function Q.Start()
     hooksecurefunc(MinimapCluster, "SetEditModeScale", function() ns.Try("square", Q.Apply) end)
   end
   m:HookScript("OnMouseUp", function(self) ns.Try("ping", CornerPing, self) end)
+  if m.OnLeave then hooksecurefunc(m, "OnLeave", function() ns.Try("zoom", ShowZoom) end) end
   Q.Apply()
   ns.Try("buttons", Q.RefreshButtons)
   ns.Try("buttons", Q.HouseButtons)
@@ -277,6 +297,8 @@ end)
 -- Blizzard's own setup (it can switch the indoor map on and off there).
 ns.On("ADDON_LOADED", function(name)
   if name == "Blizzard_HybridMinimap" and Q.applied then SquareHybrid() end
+  -- the clock (Blizzard_TimeManager, loaded on demand) sets its own level when it loads
+  if name == "Blizzard_TimeManager" and Q.applied then Q.PlaceHeader() end
 end)
 local firstWorld = true
 ns.On("PLAYER_ENTERING_WORLD", function()
