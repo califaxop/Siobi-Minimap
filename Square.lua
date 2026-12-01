@@ -71,6 +71,14 @@ local function PlaceHeader()
   z:ClearAllPoints()
   if Q.headerUnderneath then z:SetPoint("BOTTOM", MinimapCluster, "BOTTOM", 0, 8)
   else z:SetPoint("TOP", MinimapCluster, "TOP", 0, 0) end
+  -- the add-on button: Blizzard hangs it under the calendar, where the wider frame covers it. It
+  -- joins the header's row instead, right of the calendar.
+  local ac, cal = _G.AddonCompartmentFrame, _G.GameTimeFrame
+  if ac and cal then
+    ac:ClearAllPoints()
+    ac:SetPoint("LEFT", cal, "RIGHT", 1, 0)
+    Q.compartment = true
+  end
 end
 
 local fitting = false
@@ -87,40 +95,67 @@ function Q.FitCluster()
 end
 
 -- The player's coordinates (Blizzard's own MinimapCluster.MinimapContainer.PlayerCoords, shown by
--- the "minimap coordinates" setting): inside the frame, at the map's bottom middle, over a soft dark
--- backing (Hereabouts' black at half) so they read on any ground. Blizzard still writes the text.
+-- the "minimap coordinates" setting): inside the frame, at the map's bottom middle, in a small box
+-- drawn like Hereabouts' session bars (the game's tooltip border, tinted bronze, over a dark
+-- background) so they read on any ground. Blizzard still writes the text.
+local BRONZE = { 0.86, 0.66, 0.36 }
 local function PlaceCoords()
   local container = MinimapCluster and MinimapCluster.MinimapContainer
   local pc = container and container.PlayerCoords
   local f = ns.Border.frame
   if not (pc and f) then return end
   pc:ClearAllPoints()
-  pc:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, ns.OVERLAP + 4)
-  pc:SetFrameLevel(f:GetFrameLevel() + 2)
+  pc:SetPoint("BOTTOM", Minimap, "BOTTOM", 0, ns.OVERLAP + 5)
+  pc:SetFrameLevel(f:GetFrameLevel() + 3)
   if not Q.coordsBack then
-    local back = pc:CreateTexture(nil, "BACKGROUND")
-    back:SetTexture("Interface\\Buttons\\WHITE8X8")
-    back:SetVertexColor(0, 0, 0, 0.5)
+    local back = CreateFrame("Frame", "SiobiMinimapCoords", container, BackdropTemplateMixin and "BackdropTemplate" or nil)
     back:SetPoint("CENTER", pc, "CENTER", 0, 0)
-    back:SetSize(74, 15)
+    back:SetSize(84, 20)
+    if back.SetBackdrop then
+      back:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+      back:SetBackdropColor(0.03, 0.03, 0.03, 0.6)
+      back:SetBackdropBorderColor(BRONZE[1], BRONZE[2], BRONZE[3], 1)
+    end
     Q.coordsBack = back
     local text = pc.CoordText
     if text then
-      -- Blizzard empties the text when there's no position (or the setting is off): no backing then
+      -- Blizzard empties the text when there's no position (or the setting is off): no box then
       local function Sync() back:SetShown((text:GetText() or "") ~= "") end
       hooksecurefunc(text, "SetText", Sync)
       hooksecurefunc(text, "SetFormattedText", Sync)
       Sync()
     end
   end
+  Q.coordsBack:SetFrameLevel(f:GetFrameLevel() + 2)
   Q.coords = true
+end
+
+-- Blizzard's zoom buttons (+ and -, shown while the mouse is over the map) are placed for the round
+-- map's lower right, which is inside the square. They go on the frame's right edge, lower down,
+-- with the patch of map that keeps them shown while the mouse moves onto them.
+local function PlaceZoom()
+  local m, f = _G.Minimap, ns.Border.frame
+  if not (m and f) then return end
+  local x = Outer() / 2 - ns.BAND_MID          -- the right band's middle, from the map's middle
+  local level = f:GetFrameLevel() + 3
+  for key, y in pairs({ ZoomIn = -66, ZoomOut = -83, ZoomHitArea = -74 }) do
+    local b = m[key]
+    if b then
+      b:ClearAllPoints()
+      b:SetPoint("CENTER", m, "CENTER", x, y)
+      if key ~= "ZoomHitArea" then b:SetFrameLevel(level) end
+    end
+  end
+  Q.zoom = true
 end
 
 -- Minimap buttons from other addons (LibDBIcon-1.0, used by most): it places each one round the
 -- map's edge by asking GetMinimapShape(), but only when the button is made or moved. Buttons made
 -- before we said "SQUARE" sat on a circle inside the map; they're placed again, by LibDBIcon itself.
+local function DBIcon() return LibStub and LibStub("LibDBIcon-1.0", true) end
 function Q.RefreshButtons()
-  local lib = LibStub and LibStub("LibDBIcon-1.0", true)
+  local lib = DBIcon()
   if not lib then Q.buttons = "no LibDBIcon" return end
   if type(lib.SetButtonRadius) == "function" and type(lib.radius) == "number" then
     lib:SetButtonRadius(lib.radius)        -- its own call: re-places every button, keeps its radius
@@ -129,6 +164,39 @@ function Q.RefreshButtons()
     Q.buttons = n .. " placed again"
   else
     Q.buttons = "LibDBIcon without SetButtonRadius"
+  end
+end
+
+-- ...and, by default, gathered into Blizzard's add-on button (AddonCompartmentFrame, the one that
+-- shows a count) instead of sitting on the map: each is added to its list with LibDBIcon's own
+-- AddButtonToCompartment and its map button hidden (LibDBIcon:Hide, which saves nothing). /smm
+-- buttons map puts them back on the map (after a /reload); ones we added to the list come off it.
+function Q.HouseButtons()
+  local lib = DBIcon()
+  if not lib then Q.housed = "no LibDBIcon" return end
+  for _, k in ipairs({ "GetButtonList", "AddButtonToCompartment", "IsButtonInCompartment", "Hide" }) do
+    if type(lib[k]) ~= "function" then Q.housed = "LibDBIcon without " .. k .. " (left on the map)" return end
+  end
+  if not _G.AddonCompartmentFrame then Q.housed = "no add-on button (left on the map)" return end
+  ns.db.housed = ns.db.housed or {}
+  local n = 0
+  for _, name in ipairs(lib:GetButtonList()) do
+    if ns.db.buttonsInMenu then
+      if not lib:IsButtonInCompartment(name) then
+        lib:AddButtonToCompartment(name)
+        ns.db.housed[name] = true
+      end
+      lib:Hide(name)
+      n = n + 1
+    elseif ns.db.housed[name] then
+      if type(lib.RemoveButtonFromCompartment) == "function" then lib:RemoveButtonFromCompartment(name) end
+      ns.db.housed[name] = nil
+    end
+  end
+  Q.housed = ns.db.buttonsInMenu and (n .. " in the add-on button") or "on the map"
+  if not Q.watching and type(lib.RegisterCallback) == "function" then
+    Q.watching = true          -- buttons made later (LibDBIcon tells its listeners)
+    pcall(lib.RegisterCallback, ns, "LibDBIcon_IconCreated", function() ns.Try("buttons", Q.HouseButtons) end)
   end
 end
 
@@ -148,6 +216,7 @@ function Q.Apply()
   ns.Border.Layout()
   PlaceDiel()
   PlaceCoords()
+  PlaceZoom()
   SquareHybrid()
   Q.applied = true
 end
@@ -191,6 +260,7 @@ function Q.Start()
   m:HookScript("OnMouseUp", function(self) ns.Try("ping", CornerPing, self) end)
   Q.Apply()
   ns.Try("buttons", Q.RefreshButtons)
+  ns.Try("buttons", Q.HouseButtons)
 end
 
 -- say "SQUARE" as early as we can (our own saved settings are read), so buttons made after us are
@@ -211,5 +281,9 @@ local firstWorld = true
 ns.On("PLAYER_ENTERING_WORLD", function()
   if not Q.applied then return end
   Q.Apply()
-  if firstWorld then firstWorld = false; Q.RefreshButtons() end   -- buttons some addons make late
+  if firstWorld then   -- buttons some addons make late
+    firstWorld = false
+    Q.RefreshButtons()
+    Q.HouseButtons()
+  end
 end)

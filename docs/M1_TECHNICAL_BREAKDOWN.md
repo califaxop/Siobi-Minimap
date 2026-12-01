@@ -290,7 +290,7 @@ What the first in-game screenshot showed, and what changed:
   button, the calendar and the clock hang off `ZoneTextButton`, so the whole row is centred.
 - **The etched marks looked jagged.** 0.1.0 cut each notch out of the round ring and turned it; a
   curved cut never lines up with a straight band. Now each mark is `Media/Mark.tga`
-  (`art-source/marks.py`): a drawn notch (a V cut running into a slit, dark, with a lit flank) laid
+  (`art-source/marks.py`, replaced in 0.1.2, see §13): a drawn notch (a V cut running into a slit, dark, with a lit flank) laid
   over the square's own live band, turned in exact quarter turns. Only the cut is the addon's art;
   the band under it is still Forever's. `Media/SoftDot.tga` is gone.
 - **Minimap buttons sat inside the map.** LibDBIcon-1.0 places a button by asking
@@ -302,3 +302,26 @@ What the first in-game screenshot showed, and what changed:
   map's bottom middle (10 up), above the frame's level, over a dark backing (black at 50%, as
   Hereabouts') shown only while Blizzard's text isn't empty (post-hooks on its `SetText` and
   `SetFormattedText`).
+
+## 13. 0.1.2: the second look in game
+
+- **The add-on button (the "13") was under the frame.** `AddonCompartmentFrame` hangs under the
+  calendar (`GameTimeFrame`), where the wider frame covers it. It now joins the header's row, right
+  of the calendar (re-placed after Blizzard's `SetHeaderUnderneath`, which moves it).
+- **Addons' minimap buttons go in the add-on button** (the default; `/smm buttons map` turns it
+  off after a /reload). LibDBIcon-1.0's own calls: `AddButtonToCompartment` (which also sets that
+  button's `showInCompartment` in its addon's saved settings, LibDBIcon's own setting), then
+  `Hide` (frame only, nothing saved). Ones we added are remembered in `SiobiMinimapDB.housed`, so
+  turning it off takes only those back out. Buttons made later: LibDBIcon's
+  `LibDBIcon_IconCreated` callback. Each call is checked before use; if a LibDBIcon copy lacks one,
+  the buttons stay on the map and `/smm probe` says which call was missing. Buttons not made with
+  LibDBIcon can't go in; the probe lists them by name.
+- **The marks all looked alike.** Each of the six is now drawn after its own original (unrolled
+  flat and compared side by side): a crack, a raised chip, a split, a nick, a V cut, a sliver.
+  `Media/Marks.tga` holds six 32-texel tiles; `Media/Mark.tga` is gone.
+- **Zoom buttons sat inside the map.** `Minimap.ZoomIn`, `ZoomOut` and `ZoomHitArea` (placed for
+  the round map's lower right) now sit on the frame's right band, lower down (y -66, -83; the hit
+  area between), above the frame's level.
+- **The coordinates' backing looked like a plain black box.** It's now a small box drawn like
+  Hereabouts' session bars: the game's tooltip border (edge 12), tinted bronze (0.86, 0.66, 0.36),
+  over a dark background at 60%.

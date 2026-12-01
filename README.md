@@ -8,12 +8,13 @@ square option. The border is drawn from Forever's own minimap art at runtime (no
 is copied into the addon), and the map, tracking, zoom, rotation, mail and other addons' minimap
 buttons keep working as normal.
 
-**Status:** in development. Not released yet. 0.1.1 is the current test build (Milestone 2: the square map
+**Status:** in development. Not released yet. 0.1.2 is the current test build (Milestone 2: the square map
 and its frame).
 
 ## Commands
 
 - `/smm probe`: what your client does with a square map (for testing)
+- `/smm buttons menu` / `/smm buttons map`: addons' minimap buttons in Blizzard's add-on button (the default) or on the map (after a /reload)
 - `/smm on` / `/smm off`: turn it on or off (after a /reload)
 - `/smm errors`: anything Siobi Minimap caught going wrong
 

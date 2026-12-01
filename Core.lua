@@ -11,7 +11,7 @@ ns.RADIUS = 20          -- the frame's outer corner radius (Media/Corners.tga)
 ns.BAND_MID = 10.75     -- the band's middle, in from the frame's outside (6 clear + 7 shadow + 17 / 2 texels)
 ns.HEADER = 30          -- the header's row over the frame (Blizzard's own offset for the map)
 
-ns.DEFAULTS = { enabled = true }
+ns.DEFAULTS = { enabled = true, buttonsInMenu = true }
 
 function ns.Print(msg) print("|cff66bbffSiobi Minimap:|r " .. tostring(msg)) end
 
@@ -53,11 +53,14 @@ SlashCmdList.SIOBIMINIMAP = function(msg)
   elseif cmd == "on" or cmd == "off" then
     ns.db.enabled = (cmd == "on")
     ns.Print((ns.db.enabled and "on" or "off") .. " after a /reload.")
+  elseif cmd == "buttons" and (arg == "menu" or arg == "map") then
+    ns.db.buttonsInMenu = (arg == "menu")
+    ns.Print("addons' minimap buttons: " .. (ns.db.buttonsInMenu and "in the add-on button" or "on the map") .. " after a /reload.")
   elseif cmd == "errors" then
     local any = false
     for where, e in pairs(ns.errors) do any = true; ns.Print(format("%s (x%d): %s", where, e.n, e.msg)) end
     if not any then ns.Print("no errors caught this session.") end
   else
-    ns.Print("/smm probe (what this client does with a square map), /smm on | off, /smm errors")
+    ns.Print("/smm probe (what this client does with a square map), /smm buttons menu | map, /smm on | off, /smm errors")
   end
 end

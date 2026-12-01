@@ -38,7 +38,7 @@ hooksecurefunc = function(t, name, fn) local orig = t[name]; rawset(t, name, fun
 GetCVar = function(n) return MOCK.cvars[n] end
 GetCursorPosition = function() return MOCK.cursor[1], MOCK.cursor[2] end
 GetBuildInfo = function() return "1.60.1", "71139", "", 16001 end
-C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.1" end }
+C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.2" end }
 SlashCmdList = {}
 format = string.format
 PRINTS = {}
@@ -51,6 +51,7 @@ local ATLAS = {
 C_Texture = { GetAtlasInfo = function(n) return ATLAS[n] end }
 -- Forever's minimap, as far as the addon touches it
 Minimap = obj("Minimap"); Minimap._w, Minimap._h = 198, 198
+Minimap.ZoomIn, Minimap.ZoomOut, Minimap.ZoomHitArea = obj("ZoomIn"), obj("ZoomOut"), obj("ZoomHitArea")
 MinimapBackdrop = obj("MinimapBackdrop")
 MinimapCompassTexture = obj("MinimapCompassTexture"); MinimapCompassTextureUnderlay = obj("MinimapCompassTextureUnderlay")
 MinimapCluster = obj("MinimapCluster")
@@ -69,6 +70,19 @@ MOCK.placed = 0
 local DBIcon = { radius = 5, objects = { a = {}, b = {} } }
 function DBIcon:SetButtonRadius(r) self.radius = r; MOCK.placed = MOCK.placed + 2; MOCK.shapeSeen = GetMinimapShape and GetMinimapShape() end
 function DBIcon:GetButtonList() return { "a", "b" } end
+DBIcon.menu, DBIcon.hidden = {}, {}
+function DBIcon:IsButtonInCompartment(n) return self.menu[n] or false end
+function DBIcon:AddButtonToCompartment(n) self.menu[n] = true end
+function DBIcon:RemoveButtonFromCompartment(n) self.menu[n] = nil end
+function DBIcon:Hide(n) self.hidden[n] = true end
+function DBIcon.RegisterCallback(owner, event, fn) DBIcon.cb = fn end
+AddonCompartmentFrame = obj("AddonCompartmentFrame")
+GameTimeFrame = obj("GameTimeFrame")
+BackdropTemplateMixin = {}
+MOCK.methods.SetBackdrop = function(s, b) s._backdrop = b end
+MOCK.methods.SetBackdropColor = function() end
+MOCK.methods.SetBackdropBorderColor = function(s, r, g, b) s._border = { r, g, b } end
+MOCK.methods.SetFrameLevel = function(s, l) s._level = l end
 LibStub = function(name, silent) if name == "LibDBIcon-1.0" then return DBIcon end end
 unpack = unpack or table.unpack
 MinimapCluster.DielFrame = obj("DielFrame")
@@ -143,14 +157,18 @@ test("etched marks: six drawn notches, each on the edge a line through it meets,
   assert(normal == 0 and near(x, 132.5 - 10.75, 1e-9) and near(y, 132.5 * math.tan(math.rad(35)), 1e-6), x .. " " .. y)
   local _, _, n2 = B.NotchPlace(132.5, 289); assert(n2 == 270, "289 degrees: the bottom edge")
   -- drawn for the top (outside up): on the right edge, the art's up must point screen right
-  local ulx, uly, llx, lly, urx, ury = B.MarkCoords(0)
+  local ulx, uly, llx, lly, urx, ury = B.MarkCoords(0, 1)
   assert(urx - ulx == 0 and ury - uly == -1, "screen right = the art's up")
-  ulx, uly, llx, lly, urx, ury = B.MarkCoords(180)
+  ulx, uly, llx, lly, urx, ury = B.MarkCoords(180, 1)
   assert(urx - ulx == 0 and ury - uly == 1, "left edge: screen left = the art's up")
-  ulx, uly, llx, lly = B.MarkCoords(270)
+  ulx, uly, llx, lly = B.MarkCoords(270, 1)
   assert(lly - uly == -1, "bottom edge: screen down = the art's up")
+  -- six different marks: tile i of six across the file (32 of 256 texels each)
+  local c = { B.MarkCoords(90, 3) }
+  assert(near(c[1], 64 / 256) and near(c[5], 96 / 256), "the third tile")
   local m = SiobiMinimapFrame.marks
-  assert(#m == 6 and m[1]._tex:find("Media\\Mark$") and m[1]._w == 16)
+  assert(#m == 6 and m[1]._tex:find("Media\\Marks$") and m[1]._w == 16)
+  assert(near(m[6]._coords[1], 5 * 32 / 256 + 0) or near(m[6]._coords[1], 5 * 32 / 256 + 32 / 256), "the sixth mark uses the sixth tile")
 end)
 
 test("north triangle on a fixed map; hidden when the map turns (Blizzard's update re-checks)", function()
@@ -222,8 +240,10 @@ end)
 test("coordinates: inside the frame at the map's bottom middle, over a dark backing only while there's text", function()
   local pc = MinimapCluster.MinimapContainer.PlayerCoords
   local p = pc._points[1]
-  assert(p[1] == "BOTTOM" and p[2] == Minimap and p[4] == 0 and p[5] == 10)
+  assert(p[1] == "BOTTOM" and p[2] == Minimap and p[4] == 0 and p[5] == 11)
   local back = ns.Square.coordsBack
+  assert(back._backdrop.edgeFile == "Interface\\Tooltips\\UI-Tooltip-Border" and back._backdrop.edgeSize == 12, "Hereabouts' border")
+  assert(back._border[1] == 0.86 and back._border[3] == 0.36, "bronze")
   pc.CoordText:SetFormattedText("%.1f, %.1f", 50.6, 27.2)
   assert(back._shown, "backing with text")
   pc.CoordText:SetText("")
@@ -233,6 +253,30 @@ end)
 test("minimap buttons (LibDBIcon): placed again by LibDBIcon itself once the shape is SQUARE", function()
   assert(MOCK.placed >= 2 and MOCK.shapeSeen == "SQUARE" and DBIcon.radius == 5, "radius kept")
   assert(ns.Square.buttons == "2 placed again", tostring(ns.Square.buttons))
+end)
+
+test("addons' minimap buttons go in Blizzard's add-on button by default; /smm buttons map takes ours back out", function()
+  assert(DBIcon.menu.a and DBIcon.menu.b and DBIcon.hidden.a and DBIcon.hidden.b)
+  assert(ns.Square.housed == "2 in the add-on button" and SiobiMinimapDB.housed.a)
+  assert(DBIcon.cb, "listens for buttons made later")
+  SlashCmdList.SIOBIMINIMAP("buttons map"); ns.Square.HouseButtons()
+  assert(not DBIcon.menu.a and not SiobiMinimapDB.housed.a and ns.Square.housed == "on the map")
+  SlashCmdList.SIOBIMINIMAP("buttons menu"); ns.Square.HouseButtons()
+  assert(DBIcon.menu.a)
+end)
+
+test("the add-on button joins the header's row, right of the calendar (also after Blizzard re-places it)", function()
+  local p = AddonCompartmentFrame._points
+  assert(#p == 1 and p[1][1] == "LEFT" and p[1][2] == GameTimeFrame and p[1][3] == "RIGHT")
+  MinimapCluster:SetHeaderUnderneath(false)
+  assert(AddonCompartmentFrame._points[1][2] == GameTimeFrame)
+end)
+
+test("zoom buttons on the frame's right edge, lower down, above the frame", function()
+  local p = Minimap.ZoomIn._points[1]
+  assert(p[1] == "CENTER" and near(p[4], 132.5 - 10.75) and p[5] == -66)
+  assert(Minimap.ZoomOut._points[1][5] == -83 and Minimap.ZoomHitArea._points[1][5] == -74)
+  assert(Minimap.ZoomIn._level == 5, "over the frame: " .. tostring(Minimap.ZoomIn._level))
 end)
 
 test("off: saved for the next /reload", function()

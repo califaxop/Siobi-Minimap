@@ -4,8 +4,8 @@
 --     dark rim, shadows and baked lighting. Drawn live from the game's own file; nothing copied.
 --   Corners: Media/Corners.tga, the addon's only artwork (art-source/corners.py), soft and rounded.
 --   Etched marks: at the ring's six notches' angles, where a line from the centre through each meets
---     the square: Media/Mark.tga (art-source/marks.py), a drawn notch laid over the live band. (0.1.0
---     cut them out of the round ring; a curved cut never lines up with a straight edge: jagged.)
+--     the square: Media/Marks.tga (art-source/marks.py), six drawn notches, each after its own
+--     original (a crack, a chip, a split, a nick, a V cut, a sliver), laid over the live band.
 --   North: the ring's triangle ("UI-HUD-Minimap-Frame-Pointer"), on the top edge (fixed north).
 local _, ns = ...
 local B = {}
@@ -19,7 +19,8 @@ local MEDIA = "Interface\\AddOns\\SiobiMinimap\\Media\\"
 local N = 506
 local S0, S1 = 32, 74            -- the slice across the band: texels in from the ring's outer edge
 local NOTCHES = { 35, 153.5, 183, 232.5, 289, 328 }   -- degrees, counter-clockwise from 3 o'clock
-local MARK = 16                   -- Media/Mark.tga, UI units (32 texels at 2x)
+local MARK = 16                   -- a mark, UI units (a 32-texel tile at 2x)
+local MARK_TILE = 32 / 256        -- Media/Marks.tga: six tiles across a 256-texel file
 local CORNER_TEX, CORNER_BOX = 128, 42   -- Media/Corners.tga: 128 texels; each corner's box: 42
 
 -- the atlas's place in its file: left, right, top, bottom (from the client, never assumed)
@@ -38,16 +39,21 @@ local function Part(tex, atlas, fx0, fx1, fy0, fy1)
   return true
 end
 
--- Media/Mark.tga is drawn for the top edge (outside up). Turned for an edge whose outward normal
--- is `normal` degrees (90 top, 0 right, 270 bottom, 180 left): the 8 texture coordinates, exact
--- quarter turns, so nothing is resampled at an angle.
+-- Each mark is drawn for the top edge (outside up). Turned for an edge whose outward normal is
+-- `normal` degrees (90 top, 0 right, 270 bottom, 180 left): the 8 texture coordinates of tile
+-- `index` (1..6), exact quarter turns, so nothing is resampled at an angle.
 local TURNS = {
   [90]  = { 0, 0, 0, 1, 1, 0, 1, 1 },
   [0]   = { 0, 1, 1, 1, 0, 0, 1, 0 },
   [270] = { 1, 1, 1, 0, 0, 1, 0, 0 },
   [180] = { 1, 0, 0, 0, 1, 1, 0, 1 },
 }
-function B.MarkCoords(normal) return unpack(TURNS[normal]) end
+function B.MarkCoords(normal, index)
+  local t, x0 = TURNS[normal], ((index or 1) - 1) * MARK_TILE
+  local c = {}
+  for k = 1, 8, 2 do c[k] = x0 + t[k] * MARK_TILE; c[k + 1] = t[k + 1] end
+  return unpack(c)
+end
 
 -- Where a mark sits: the outer edge point a line from the centre at theta meets, moved in to the
 -- band's middle. Returns x, y from the frame's centre (UI units, y up) and the edge's normal.
@@ -102,13 +108,13 @@ function B.Create(minimap)
   end
   f.corners = corners
 
-  -- the etched marks (drawn notches over the live band)
+  -- the etched marks (six drawn notches over the live band, each after its own original)
   f.marks = {}
-  for _, theta in ipairs(NOTCHES) do
+  for i, theta in ipairs(NOTCHES) do
     local tex = f:CreateTexture(nil, "ARTWORK", nil, 2)
-    tex:SetTexture(MEDIA .. "Mark")
+    tex:SetTexture(MEDIA .. "Marks")
     tex:SetSize(MARK, MARK)
-    tex.theta = theta
+    tex.theta, tex.index = theta, i
     f.marks[#f.marks + 1] = tex
   end
 
@@ -132,7 +138,7 @@ function B.Layout()
     local x, y, normal = B.NotchPlace(half, tex.theta)
     tex:ClearAllPoints()
     tex:SetPoint("CENTER", f, "CENTER", x, y)
-    tex:SetTexCoord(B.MarkCoords(normal))
+    tex:SetTexCoord(B.MarkCoords(normal, tex.index))
   end
 end
 

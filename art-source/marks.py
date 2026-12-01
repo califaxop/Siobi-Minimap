@@ -1,17 +1,25 @@
-"""Siobi Minimap's etched mark (drawn, not copied).
+"""Siobi Minimap's etched marks (drawn, not copied).
 
-Forever's ring has six small notches cut into its band. The first build cut them out of the round
-ring live and turned them to lie along the square's edges, but a cut of a curved band never lines
-up with a straight one: in game they looked jagged and pixelated. So the notch itself is drawn here,
-straight, and laid over the square's own band (the live slice of Forever's ring) in game: a V cut at
-the band's outside edge running into a thin slit across it, carved dark, with a light edge on one
-flank, the way the ring's own notches catch the light. Only the cut is drawn; the band under it is
-Forever's.
+Forever's ring has six small notches cut into its band, each a different shape (unrolled flat and
+looked at closely, outside up):
+
+  1 (35 deg)    a crack slanting across the band, a small chip at its outside end
+  2 (153.5)     a raised chip: a light peak lifting out of the band, a hollow beside it
+  3 (183)       a split: a slit across the band, a branch off it, a short scratch
+  4 (232.5)     a small nick at the band's middle
+  5 (289)       a V cut into the band, a short tick below its point
+  6 (328)       a light sliver standing in the band, split down its middle
+
+Cut out of the round ring live (0.1.0) they never lined up with a straight edge; one drawn notch
+for all six (0.1.1) looked repetitive. So each is drawn here after its own original, straight, and
+laid over the square's own band (the live slice of Forever's ring) in game. Only the cut is drawn:
+dark strokes for the cut, light strokes for its lit flanks, transparent elsewhere. The band under it
+is Forever's.
 
     python3 art-source/marks.py [--preview DIR]
 
-Writes Media/Mark.tga: 32 x 32 texels (16 UI units at 2 texels per unit), drawn for the top edge
-(the frame's outside is up); the game turns it for the other edges with texture coordinates.
+Writes Media/Marks.tga: 256 x 32, six 32 x 32 tiles (16 UI units each at 2 texels per unit), in
+the order above, drawn for the top edge (outside up); the game turns them for the other edges.
 """
 import os
 import sys
@@ -21,53 +29,120 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "Media")
-SIZE = 32
-BAND = 17                      # the band across (texels), centred in the tile
+T = 32                         # a tile, texels
+W = 256                        # the file's width (6 tiles, room for 8)
 SS = 4                         # drawn at 4x, then scaled down
+O, I = 7.5, 24.5               # the band's outside and inside edges in a tile (17 texels)
+LINE = 16.5                    # the band's highlight line
 
-DARK = (46, 24, 10)            # the cut's floor: the ring's darkest bronze (docs §2)
-LIGHT = (226, 180, 118)        # its lit flank: the ring's highlight line
+DARK = (40, 21, 9)             # a cut's floor: the ring's darkest bronze (docs §2)
+LIGHT = (232, 186, 122)        # a lit flank: the ring's highlight line
+
+
+class Tile:
+    def __init__(self):
+        S = T * SS
+        self.y, self.x = (np.mgrid[0:S, 0:S] + 0.5) / SS
+        self.rgba = np.zeros((S, S, 4))
+
+    def paint(self, mask, colour, alpha):
+        a = mask.astype(float) * alpha if mask.dtype == bool else mask * alpha
+        cur = self.rgba[..., 3] / 255
+        new = a / 255
+        out = new + cur * (1 - new)
+        for k in range(3):
+            self.rgba[..., k] = np.where(out > 0, (colour[k] * new + self.rgba[..., k] * cur * (1 - new)) / np.maximum(out, 1e-6), 0)
+        self.rgba[..., 3] = out * 255
+
+    def line(self, x0, y0, x1, y1, width):
+        """a stroke from (x0, y0) to (x1, y1), soft at its sides"""
+        px, py = self.x - x0, self.y - y0
+        dx, dy = x1 - x0, y1 - y0
+        t = np.clip((px * dx + py * dy) / (dx * dx + dy * dy), 0, 1)
+        d = np.hypot(px - t * dx, py - t * dy)
+        return np.clip(width / 2 + 0.5 - d, 0, 1)
+
+    def tri(self, a, b, c):
+        def side(p, q):
+            return (q[0] - p[0]) * (self.y - p[1]) - (q[1] - p[1]) * (self.x - p[0])
+        s1, s2, s3 = side(a, b), side(b, c), side(c, a)
+        return ((s1 >= 0) & (s2 >= 0) & (s3 >= 0)) | ((s1 <= 0) & (s2 <= 0) & (s3 <= 0))
+
+    def image(self):
+        pre = self.rgba.copy(); pre[..., :3] *= pre[..., 3:] / 255
+        small = pre.reshape(T, SS, T, SS, 4).mean((1, 3))
+        a = small[..., 3:]
+        small[..., :3] = np.where(a > 0, small[..., :3] / np.maximum(a, 1e-6) * 255, 0)
+        return small
+
+
+def crack():          # 1: slanting across, a chip at its outside end
+    t = Tile()
+    t.paint(t.line(19.0, O + 1.5, 15.0, I - 1, 2.0), DARK, 230)
+    t.paint(t.line(20.5, O + 2.5, 16.6, I - 1.5, 1.0), LIGHT, 150)
+    t.paint(t.tri((16.5, O + 0.5), (22.5, O + 0.5), (19.0, O + 5.0)), DARK, 205)
+    t.paint(t.line(7.0, LINE + 1.2, 16.0, LINE + 1.2, 1.3), DARK, 140)   # the line steps at the crack   # the line breaks at the crack
+    return t
+
+
+def chip():           # 2: a light peak lifting out of the band, a hollow beside it
+    t = Tile()
+    t.paint(t.tri((17.5, O + 2.0), (12.0, LINE + 3.0), (21.5, LINE + 3.0)), LIGHT, 215)
+    t.paint(t.line(17.5, O + 2.0, 21.5, LINE + 3.0, 1.4), DARK, 210)
+    t.paint(t.line(17.5, O + 2.0, 12.0, LINE + 3.0, 0.8), LIGHT, 160)
+    for k in range(12):                                                      # the hollow, a soft arc
+        x = 3.0 + k * 0.85
+        y = LINE + 2.5 + 2.4 * np.sin(np.pi * k / 11)
+        t.paint(t.line(x, y, x + 1.0, y, 1.8), DARK, 140)
+    return t
+
+
+def split():          # 3: a slit across, a branch off it, a short scratch
+    t = Tile()
+    t.paint(t.line(16.5, O + 2.0, 16.5, I - 1, 1.7), DARK, 230)
+    t.paint(t.line(18.0, O + 2.5, 18.0, LINE, 0.9), LIGHT, 150)
+    t.paint(t.line(16.0, LINE + 1.5, 11.0, I - 0.5, 1.4), DARK, 200)
+    t.paint(t.line(18.0, LINE + 4.0, 25.0, LINE + 4.5, 1.1), DARK, 130)
+    return t
+
+
+def nick():           # 4: a small nick at the band's middle
+    t = Tile()
+    t.paint(t.tri((13.8, LINE - 1.5), (19.2, LINE - 1.5), (16.5, LINE + 3.5)), DARK, 225)
+    t.paint(t.line(19.6, LINE - 1.3, 17.1, LINE + 3.5, 0.9), LIGHT, 140)
+    return t
+
+
+def vcut():           # 5: a V cut into the band, a short tick below its point
+    t = Tile()
+    t.paint(t.tri((11.5, LINE - 4.0), (20.5, LINE - 4.0), (16.0, LINE + 5.0)), DARK, 230)
+    t.paint(t.line(21.0, LINE - 3.8, 16.6, LINE + 5.0, 1.1), LIGHT, 160)
+    t.paint(t.line(16.0, LINE + 4.5, 15.6, I - 0.8, 1.2), DARK, 185)
+    return t
+
+
+def sliver():         # 6: a light sliver standing in the band, split down its middle
+    t = Tile()
+    t.paint(t.tri((16.5, O + 2.5), (13.2, I - 1.0), (19.8, I - 1.0)), LIGHT, 200)
+    t.paint(t.line(16.5, O + 3.5, 16.3, I - 0.8, 1.3), DARK, 225)
+    t.paint(t.line(12.5, I - 0.8, 20.5, I - 0.8, 1.0), DARK, 120)
+    return t
+
+
+MARKS = [crack, chip, split, nick, vcut, sliver]
 
 
 def draw():
-    S = SIZE * SS
-    yy, xx = (np.mgrid[0:S, 0:S] + 0.5) / SS          # texels; y down, outside is up
-    cx = SIZE / 2
-    top = (SIZE - BAND) / 2                           # the band's outside edge
-    bottom = top + BAND
-    # the V: 7 texels wide at the band's outside edge, coming to a point 8 texels in
-    vw, vd = 3.5, 8.0
-    depth = yy - top
-    half = vw * np.clip(1 - depth / vd, 0, 1)
-    inV = (depth >= 0) & (depth <= vd) & (np.abs(xx - cx) <= half)
-    # the slit: on from the V's point to the band's inside edge, a texel and a bit wide
-    inSlit = (yy >= top + vd - 1) & (yy <= bottom - 1.5) & (np.abs(xx - cx) <= 0.65)
-    cut = inV | inSlit
-    # the lit flank: just right of the cut, a texel wide (the light comes from above, as on the ring)
-    edgeV = (depth >= 0) & (depth <= vd) & (xx - cx > half) & (xx - cx <= half + 1.0)
-    edgeS = (yy >= top + vd) & (yy <= bottom - 2) & (xx - cx > 0.65) & (xx - cx <= 1.5)
-    lit = (edgeV | edgeS) & ~cut
-    # the shade: just left of the cut, softer
-    shade = ((depth >= 0) & (depth <= vd) & (cx - xx > half) & (cx - xx <= half + 1.0)) & ~cut
-
-    rgba = np.zeros((S, S, 4))
-    rgba[cut, :3] = DARK
-    rgba[cut, 3] = 235
-    rgba[lit, :3] = LIGHT
-    rgba[lit, 3] = 170
-    rgba[shade, :3] = DARK
-    rgba[shade, 3] = 90
-    pre = rgba.copy(); pre[..., :3] *= pre[..., 3:] / 255
-    small = pre.reshape(SIZE, SS, SIZE, SS, 4).mean((1, 3))
-    a = small[..., 3:]
-    small[..., :3] = np.where(a > 0, small[..., :3] / np.maximum(a, 1e-6) * 255, 0)
-    return Image.fromarray(small.clip(0, 255).astype(np.uint8), "RGBA")
+    sheet = np.zeros((T, W, 4))
+    for i, fn in enumerate(MARKS):
+        sheet[:, i * T:(i + 1) * T] = fn().image()
+    return Image.fromarray(sheet.clip(0, 255).astype(np.uint8), "RGBA")
 
 
 if __name__ == "__main__":
     img = draw()
     os.makedirs(OUT, exist_ok=True)
-    img.save(os.path.join(OUT, "Mark.tga"))
+    img.save(os.path.join(OUT, "Marks.tga"))
     if "--preview" in sys.argv:
-        img.save(os.path.join(sys.argv[sys.argv.index("--preview") + 1], "Mark.png"))
-    print("Media/Mark.tga written")
+        img.save(os.path.join(sys.argv[sys.argv.index("--preview") + 1], "Marks.png"))
+    print("Media/Marks.tga written")
