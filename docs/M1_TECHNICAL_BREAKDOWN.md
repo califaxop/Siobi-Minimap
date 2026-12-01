@@ -360,3 +360,13 @@ Forever's ring band, the corner pieces, the etched marks and the north triangle 
 - **Zoom buttons** sit inside the frame at the middle of its right side, clear of the border's
   line, and stay shown (a post-hook on `Minimap:OnLeave`, which hides them, shows them again).
 - **Coordinates** sit at the map's bottom middle, their box clear of the border.
+
+## 16. 0.1.5
+
+- **A thicker border:** edge size 22 (was 18; Hereabouts' list uses 16). Its visible line is taken
+  as 8 in from the outside, so the map is now 253 and reaches 6 under the border (still 265
+  across), and its mask's corners are rounded 9 (was 7) to match the wider corner.
+- **The day / night badge** sits flush in the frame's top right corner, over the border's corner
+  (as it sat on Forever's ring), sized to fill the room the header's row leaves: 265 less where the
+  row ends (227) less 3, so 35 across (Forever's is 42). Its scale and place are re-applied after
+  Forever's own `SetEditModeScale`, which resets them.

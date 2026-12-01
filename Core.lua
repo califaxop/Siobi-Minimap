@@ -4,12 +4,12 @@ local ADDON, ns = ...
 ns.name = ADDON
 
 -- Layout in UI units. The map is square; the frame is a border round it, drawn like Hereabouts'.
-ns.MAP = 255            -- the map's side
-ns.INSET = 5            -- the map reaches under the border's inner side by this much
+ns.MAP = 253            -- the map's side
+ns.INSET = 6            -- the map reaches under the border's inner side by this much
 ns.OUTER = 265          -- the frame across (MAP + 2 * INSET): Hereabouts' default width, so they flush
-ns.EDGE = 18            -- the border's thickness (the game's tooltip border; Hereabouts' is 16)
+ns.EDGE = 22            -- the border's thickness (the game's tooltip border; Hereabouts' is 16)
 ns.PAD = 4              -- the header's buttons and the zoom buttons: this far clear of the border's line
-ns.LINE = 6             -- the border's visible line, in from the frame's outside
+ns.LINE = 8             -- the border's visible line, in from the frame's outside
 
 ns.DEFAULTS = { enabled = true, buttonsInMenu = true }
 

@@ -20,21 +20,23 @@ local function HideRound()
   end
 end
 
--- the day / night badge (Forever's DielFrame): inside the frame's top right corner, under the
--- header's row, clear of the border. Forever scales it against the minimap's Edit Mode size; the
--- offset follows.
-local DIEL = 42
+-- the day / night badge (Forever's DielFrame, 42 across): in the frame's top right corner, flush
+-- with its outside edges (it sits over the border's corner, as it sat on Forever's ring), sized to
+-- fill the room the header's row leaves (up to its own size). Forever sets its scale and place
+-- when Edit Mode's size changes; ours goes back on after (the SetEditModeScale hook).
+Q.dielSize = 0
 local function PlaceDiel()
   local diel = MinimapCluster and MinimapCluster.DielFrame
   local f = ns.Border.frame
   if not (diel and f) then return end
-  local s = diel:GetScale()
-  if not s or s <= 0 then s = 1 end
-  local x = ns.LINE + ns.PAD + DIEL / 2
-  local y = ns.LINE + ns.PAD + Q.rowHeight + ns.PAD + DIEL / 2
+  local w = diel:GetWidth()
+  if not w or w <= 0 then w = 42 end
+  local d = math.max(20, math.min(w, ns.OUTER - Q.rowEnd - 3))   -- 3 clear of the header's row
+  diel:SetScale(d / w)                     -- in the map's own units (its parent is the map's container)
   diel:ClearAllPoints()
-  diel:SetPoint("CENTER", f, "TOPRIGHT", -x / s, -y / s)
+  diel:SetPoint("CENTER", f, "TOPRIGHT", -w / 2, -w / 2)          -- (its own units: d / 2 in the frame's)
   diel:SetFrameLevel(f:GetFrameLevel() + 4)
+  Q.dielSize = d
 end
 
 -- the indoor / special map (Blizzard_HybridMinimap) has its own round mask
@@ -54,6 +56,8 @@ end
 -- Blizzard's code. Edit Mode's "header underneath" has nothing to move: the row stays top left.)
 Q.headerUnderneath = false
 Q.rowHeight = 23                 -- the zone's plate (152 x 23): the row's height
+Q.rowEnd = 0                     -- where the row ends, from the frame's left
+local CAL_OVERLAP = 4            -- the calendar overlaps the plate's right by 4 (Forever's anchor)
 local function Outer() return ns.OUTER end
 
 local function PlaceContainer(container)
@@ -91,6 +95,8 @@ function Q.PlaceHeader()
     Raise(ac, level)
     Q.compartment = true
   end
+  local function W(fr, def) local x = type(fr) == "table" and fr.GetWidth and fr:GetWidth(); return (x and x > 0) and x or def end
+  Q.rowEnd = left + W(z, 152) - CAL_OVERLAP + W(cal, 23) + 1 + W(ac, 23)
   Q.header = true
 end
 
