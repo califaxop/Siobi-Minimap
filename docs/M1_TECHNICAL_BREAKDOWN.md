@@ -149,7 +149,8 @@ it is set again at load and on every change of "rotate minimap".
 - **The north triangle.** `frame-pointer` art, reused as is on the top edge (fixed north), as on
   the round frame.
 - **Header and clock tab.** `header-button`, Forever's own plate, in three parts: rounded ends kept,
-  the middle stretched to any width.
+  the middle stretched to any width. The client's own slice margins for it (88 / 88 texels at 2x,
+  confirmed in game) say exactly where to cut.
 - **The limit: border size.** The band's thickness is set by the art. "Border size" can only scale
   the whole band (it gets thicker and softer), so it would have a small range, and is only offered
   if it still looks right.
@@ -218,9 +219,12 @@ Turning Siobi Minimap off puts them back after a /reload.
 
 ## 9. To confirm in game before Milestone 2
 
-1. `/dump C_Texture.GetAtlasInfo("UI-HUD-Minimap-Frame")`: expect width 253 and file 8026705 (or
-   8026708), meaning Forever's `-c60` art.
-2. `/dump C_Texture.GetAtlasInfo("ui-hud-minimap-header-button")`: expect 152 x 23.
+1. `/dump C_Texture.GetAtlasInfo("UI-HUD-Minimap-Frame")`: **confirmed in game.** 253 x 253, file
+   8026708 (the 2x sheet), coordinates 1-507 / 1024: Forever's `-c60` art.
+2. `/dump C_Texture.GetAtlasInfo("ui-hud-minimap-header-button")`: **confirmed in game.** 152 x 23, file
+   8026708, coordinates 509-813 x 509-555 / 1024. The client also gives it slice margins (left 88,
+   right 88, top 0, in the 2x texels): Blizzard's own rule for stretching it, so its rounded ends
+   are 44 UI units each and only the middle stretches.
 3. Rotating map with a square mask: are the corners filled?
 4. Edge arrows (a quest or a party member far away): on the square's edge, or on a circle inside?
 5. A non-square Minimap size: does the map stretch?
