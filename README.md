@@ -8,10 +8,17 @@ square option. The border is drawn from Forever's own minimap art at runtime (no
 is copied into the addon), and the map, tracking, zoom, rotation, mail and other addons' minimap
 buttons keep working as normal.
 
-**Status:** in development. Not released yet.
+**Status:** in development. Not released yet. 0.1.0 is the first test build (Milestone 2: the square map
+and its frame).
+
+## Commands
+
+- `/smm probe`: what your client does with a square map (for testing)
+- `/smm on` / `/smm off`: turn it on or off (after a /reload)
+- `/smm errors`: anything Siobi Minimap caught going wrong
 
 - CurseForge project: 1845404
-- Milestone 1 (how Forever's minimap is built, and whether its border can be reused):
+- How Forever's minimap is built, and how Siobi Minimap reuses its border:
   `docs/M1_TECHNICAL_BREAKDOWN.md`
 
 ## Feedback

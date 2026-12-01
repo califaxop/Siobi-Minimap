@@ -248,3 +248,32 @@ Items 3–5 need a test build (Milestone 2's first build includes a probe for th
   Hereabouts hangs under the minimap. Both use bronze (Hereabouts' border tint 0.86, 0.66, 0.36), and
   the clock tab's plate (Forever's header plate) matches Hereabouts' XP/h and gold bars in kind.
 - **The header plate** is cut by its own slice margins (88 / 88 texels at 2x), as the client reports.
+
+## 11. Milestone 2 (0.1.0): what was built
+
+Files: `SiobiMinimap.toc`, `Core.lua` (settings, events, error catching, `/smm`), `Border.lua` (the
+frame), `Square.lua` (the square map), `Probe.lua` (`/smm probe`), `Media/` (Corners, SoftDot, Logo),
+`tests/run.lua`.
+
+Blizzard's frames changed (nothing replaced):
+
+- **Minimap.** Square mask (`Interface\Buttons\WHITE8X8`), size 235 x 235, and a post-hook on
+  OnMouseUp so clicks in the corners ping.
+- **MinimapContainer and MinimapBackdrop.** Size 265 x 265. The container hangs from the cluster's
+  right side (top or bottom as Edit Mode's header setting says).
+- **MinimapCompassTexture and its underlay.** Alpha 0.
+- **MinimapCluster.DielFrame.** Moved to the frame's top-right corner.
+- **HybridMinimap.CircleMask.** Square.
+- **GetMinimapShape.** Returns "SQUARE".
+- **Post-hooks** (no Blizzard code replaced): `MinimapCluster:UpdateMinimapConfig`,
+  `MinimapCluster:SetHeaderUnderneath` and `MinimapCluster:SetEditModeScale`. Each re-applies the
+  square after Blizzard's own code.
+
+Textures:
+
+- **Forever's own art, live:** `UI-HUD-Minimap-Frame-Circle` (edges, marks) and
+  `UI-HUD-Minimap-Frame-Pointer` (north).
+- **The addon's own:** `Media/Corners.tga`, plus `Media/SoftDot.tga` (a technical mask).
+
+Not yet (Milestone 3): the header and the clock tab. Blizzard's header still sits above the map as
+before; with the wider map it may sit off-centre until then.
