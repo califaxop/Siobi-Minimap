@@ -34,6 +34,7 @@ function ns.Probe(arg)
   add(format("Siobi Minimap %s, build %s", tostring(C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ns.name, "Version")),
     tostring(select(2, GetBuildInfo()))))
   add("on: " .. tostring(ns.db and ns.db.enabled) .. ", square applied: " .. tostring(ns.Square.applied))
+  add("quest area rings at the round edge hidden: " .. tostring(ns.Square.blobRings or 0) .. " of 3 kinds (quest, task, archaeology)")
   add("border: " .. (ns.Border.kind == "unitframe" and "the player frame's (UI-HUD-UnitFrame-Player-PortraitOn)" or "the addon's drawn one (the player frame's art wasn't found)")
     .. ", joined below: " .. tostring(ns.Border.joined or false) .. ", header inside top left: " .. tostring(ns.Square.header or false))
   local c = MinimapCluster

@@ -311,5 +311,22 @@ test("off: saved for the next /reload", function()
   SlashCmdList.SIOBIMINIMAP("on"); assert(SiobiMinimapDB.enabled == true)
 end)
 
+test("quest area rings at a round edge: size 0 and hidden (quest, task, archaeology); outline and fill untouched", function()
+  local set = {}
+  for _, k in ipairs({ "Quest", "Task", "Arch" }) do
+    for _, part in ipairs({ "RingScalar", "RingAlpha", "InsideAlpha", "OutsideAlpha" }) do
+      local name = "Set" .. k .. "Blob" .. part
+      rawset(Minimap, name, function(_, v) set[name] = v end)
+    end
+  end
+  ns.Square.Apply()
+  for _, k in ipairs({ "Quest", "Task", "Arch" }) do
+    assert(set["Set" .. k .. "BlobRingScalar"] == 0 and set["Set" .. k .. "BlobRingAlpha"] == 0, k)
+    assert(set["Set" .. k .. "BlobInsideAlpha"] == nil and set["Set" .. k .. "BlobOutsideAlpha"] == nil, k .. ": its area untouched")
+  end
+  assert(ns.Square.blobRings == 3)
+  for name in pairs(set) do rawset(Minimap, name, nil) end
+end)
+
 io.write(string.format("\n%d passed, %d failed\n", passed, failed))
 os.exit(failed == 0 and 0 or 1)

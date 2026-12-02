@@ -19,6 +19,21 @@ local function HideRound()
   end
 end
 
+-- Quest (and task, archaeology) areas: the game rings them where they meet the edge of a round
+-- minimap (its "blob ring"). On a square map that ring is drawn inside, as a faint circle round
+-- you; its size goes to 0 and it's hidden. The areas' own outline and fill stay. (Minimap API:
+-- Set<Quest|Task|Arch>BlobRingScalar / RingAlpha, each used only if this client has it.)
+Q.blobRings = 0
+local function HideBlobRings(m)
+  local n = 0
+  for _, kind in ipairs({ "Quest", "Task", "Arch" }) do
+    local scalar, alpha = m["Set" .. kind .. "BlobRingScalar"], m["Set" .. kind .. "BlobRingAlpha"]
+    if type(scalar) == "function" and pcall(scalar, m, 0) then n = n + 1 end
+    if type(alpha) == "function" then pcall(alpha, m, 0) end
+  end
+  Q.blobRings = n
+end
+
 -- the day / night badge (Forever's DielFrame, 42 across): in line with the header's row, right of
 -- the add-on button, centred on the row's middle and in the room between the button and the
 -- border (the same gap each side; it never touches the border), 26 across (less if the room is
@@ -261,6 +276,7 @@ function Q.Apply()
   Q.PlaceHeader()
   Q.FitCluster()
   HideRound()
+  HideBlobRings(m)
   PlaceDiel()
   PlaceCoords()
   PlaceZoom()
