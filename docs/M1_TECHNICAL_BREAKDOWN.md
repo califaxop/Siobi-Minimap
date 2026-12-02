@@ -458,3 +458,10 @@ Hereabouts draws the same layout with no top line or top corners, its sides runn
 Joined below, the Game Menu border keeps all its corners (your call: it's the game's own design).
 Hereabouts lays its top line exactly over the minimap's bottom line (8.5 up into it), the two
 layouts' corner pieces meeting in the game's own joint, one stud each side.
+
+## 26. 0.1.15
+
+Joined below again shows four studs in all (your call, after seeing six): our bottom corners hide,
+our sides run straight down into the list's, and our bottom line spans between them as the divider;
+Hereabouts draws no top line or top corners. Hereabouts, while attached, moves with the minimap
+(it doesn't drag or nudge on its own in Edit Mode).

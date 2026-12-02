@@ -122,9 +122,9 @@ function B.SetJoinedBelow(on)
   local f = B.frame
   if not f then return end
   on = on and true or false
-  -- the Game Menu's border keeps all its corners: the list below lays its top line over our bottom
-  -- line, the two corner pieces meeting in the game's own joint (one stud each side)
-  if B.nine then JoinNine(B.nine, false); B.joined = on; return end
+  -- joined: four studs in all (our top two, the list's bottom two): our bottom corners go, our sides
+  -- run straight down into the list's, and our bottom line spans between them as the divider
+  if B.nine then JoinNine(B.nine, on); B.joined = on; return end
   local C = B.CORNER
   local c, e = f.corners, f.edges
   c[3]:SetShown(not on); c[4]:SetShown(not on)
