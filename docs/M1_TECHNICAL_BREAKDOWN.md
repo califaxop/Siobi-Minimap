@@ -398,3 +398,10 @@ Forever's ring band, the corner pieces, the etched marks and the north triangle 
   add-on button and the border (10 at this border: 152 to 142, its text 110 to 100, so it stays
   clear of the clock). The plate's art has stretch margins (88 texels each side), so it narrows
   cleanly.
+
+## 19. 0.1.8
+
+- **The border read as a picture frame.** The inner light line and the mid line are gone. It's now
+  one bronze band between a thin dark outline (1) and a thin dark inner edge (about 1), blended
+  smoothly: brightest toward the outside (204, 154, 88), deeper toward the inside (122, 84, 40),
+  like a thicker version of Hereabouts' bronze border. Still 12 across, so nothing inside moved.
