@@ -28,7 +28,7 @@ function B.Create(minimap)
   f:SetPoint("BOTTOMRIGHT", minimap, "BOTTOMRIGHT", ns.INSET, -ns.INSET)
   local C, k, e = B.CORNER, BOX / TEX, 0.5 / TEX
   local pieces = {}
-  -- corners
+  -- corners (top left, top right, bottom left, bottom right)
   for _, c in ipairs({ { "TOPLEFT", 0, k, 0, k }, { "TOPRIGHT", 1 - k, 1, 0, k },
     { "BOTTOMLEFT", 0, k, 1 - k, 1 }, { "BOTTOMRIGHT", 1 - k, 1, 1 - k, 1 } }) do
     local t = Piece(f, c[2], c[3], c[4], c[5])
@@ -47,6 +47,7 @@ function B.Create(minimap)
   f.edges = { top = top, bottom = bottom, left = left, right = right }
   f.corners = pieces
   B.ok = true
+  B.joined = false
   -- the dark background, on a frame just under the map, never over it
   local bg = CreateFrame("Frame", "SiobiMinimapBackground", minimap:GetParent())
   bg:SetFrameLevel(math.max(0, minimap:GetFrameLevel() - 1))
@@ -58,3 +59,28 @@ function B.Create(minimap)
   B.bg = bg
   return f
 end
+
+-- Another frame joined flush below (Hereabouts' list, attached): the bottom corners go square, the
+-- sides running straight down and the bottom line across the full width, so the two read as one.
+function B.SetJoinedBelow(on)
+  local f = B.frame
+  if not f then return end
+  on = on and true or false
+  local C = B.CORNER
+  local c, e = f.corners, f.edges
+  c[3]:SetShown(not on); c[4]:SetShown(not on)
+  local inset = on and 0 or C
+  e.left:ClearAllPoints(); e.left:SetPoint("TOPLEFT", 0, -C); e.left:SetPoint("BOTTOMLEFT", 0, inset)
+  e.right:ClearAllPoints(); e.right:SetPoint("TOPRIGHT", 0, -C); e.right:SetPoint("BOTTOMRIGHT", 0, inset)
+  e.bottom:ClearAllPoints(); e.bottom:SetPoint("BOTTOMLEFT", inset, 0); e.bottom:SetPoint("BOTTOMRIGHT", -inset, 0)
+  B.joined = on
+end
+
+-- For our other addons (Hereabouts attaches its list below the minimap): the frame, the border's
+-- art and size, and the joined-below switch. Read only; nothing here changes Blizzard's frames.
+SiobiMinimap = {
+  API = 1,
+  GetFrame = function() return B.frame end,
+  SetJoinedBelow = function(on) ns.Try("joined", B.SetJoinedBelow, on) end,
+  Border = { file = FILE, k = BOX / TEX, e = 0.5 / TEX, corner = B.CORNER, line = ns.LINE },
+}

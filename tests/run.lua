@@ -38,7 +38,7 @@ hooksecurefunc = function(t, name, fn) local orig = t[name]; rawset(t, name, fun
 GetCVar = function(n) return MOCK.cvars[n] end
 GetCursorPosition = function() return MOCK.cursor[1], MOCK.cursor[2] end
 GetBuildInfo = function() return "1.60.1", "71139", "", 16001 end
-C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.11" end }
+C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.12" end }
 SlashCmdList = {}
 format = string.format
 PRINTS = {}
@@ -270,6 +270,20 @@ test("addons' minimap buttons go in Blizzard's add-on button by default; /smm bu
   assert(not DBIcon.menu.a and not SiobiMinimapDB.housed.a and ns.Square.housed == "on the map")
   SlashCmdList.SIOBIMINIMAP("buttons menu"); ns.Square.HouseButtons()
   assert(DBIcon.menu.a)
+end)
+
+test("for Hereabouts: SiobiMinimap.GetFrame / Border, and a frame joined below squares the bottom corners", function()
+  assert(SiobiMinimap and SiobiMinimap.API == 1 and SiobiMinimap.GetFrame() == F())
+  local b = SiobiMinimap.Border
+  assert(b.file:find("Media\\Border$") and near(b.k, 16 / 64) and b.corner == 8 and b.line == 4.5)
+  local f = F()
+  SiobiMinimap.SetJoinedBelow(true)
+  assert(not f.corners[3]._shown and not f.corners[4]._shown and f.corners[1]._shown)
+  local lp = f.edges.left._points
+  assert(lp[2][1] == "BOTTOMLEFT" and lp[2][3] == 0, "the left side runs to the bottom")
+  assert(f.edges.bottom._points[1][2] == 0 and f.edges.bottom._points[2][2] == 0, "the bottom line, full width")
+  SiobiMinimap.SetJoinedBelow(false)
+  assert(f.corners[3]._shown and f.edges.left._points[2][3] == 8 and f.edges.bottom._points[1][2] == 8)
 end)
 
 test("off: saved for the next /reload", function()

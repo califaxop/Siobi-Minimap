@@ -430,3 +430,11 @@ Forever's ring band, the corner pieces, the etched marks and the north triangle 
   border is drawn at 2 texels per unit, close to the screen's own.
 - **Curved corners, like Hereabouts':** radius 4 outside, 2 inside. The map's square corners sit
   under the border there, so there's no gap.
+
+## 23. 0.1.12: for Hereabouts' attached list
+
+A small read-only API, `SiobiMinimap` (API 1): `GetFrame()`, `Border` (the border's file, its
+corner's texture box, its width) and `SetJoinedBelow(on)`. With a frame joined below (Hereabouts'
+list, attached), the bottom corners go square: the sides run straight to the bottom and the bottom
+line runs the full width, so the two frames share one line and read as one. Nothing of Blizzard's
+changes.
