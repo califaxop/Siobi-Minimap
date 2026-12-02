@@ -405,3 +405,10 @@ Forever's ring band, the corner pieces, the etched marks and the north triangle 
   one bronze band between a thin dark outline (1) and a thin dark inner edge (about 1), blended
   smoothly: brightest toward the outside (204, 154, 88), deeper toward the inside (122, 84, 40),
   like a thicker version of Hereabouts' bronze border. Still 12 across, so nothing inside moved.
+
+## 20. 0.1.9
+
+- **0.1.8's border was too light and too thick.** Now 9 across (was 12; 0.1.6's was 7), in
+  Hereabouts' darker bronze tones: a dark outline, bronze from (156, 112, 62) toward the outside to
+  (90, 59, 28) toward the inside, a dark inner edge. Corners 12; the map is 249 and reaches 8 under
+  the border (still 265 across). The zone's plate narrows by 4 (to 148) to keep the sun's room.

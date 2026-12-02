@@ -4,10 +4,10 @@ local ADDON, ns = ...
 ns.name = ADDON
 
 -- Layout in UI units. The map is square; the frame is a border round it, drawn like Hereabouts'.
-ns.MAP = 243            -- the map's side
-ns.INSET = 11           -- the map reaches under the border's inner side by this much
+ns.MAP = 249            -- the map's side
+ns.INSET = 8            -- the map reaches under the border's inner side by this much
 ns.OUTER = 265          -- the frame across (MAP + 2 * INSET): Hereabouts' default width, so they flush
-ns.LINE = 12           -- the border, across (Media/Border.tga: Hereabouts' border, twice as thick)
+ns.LINE = 9            -- the border, across (Media/Border.tga: a thicker Hereabouts border)
 ns.PAD = 4              -- the header's buttons, the sun and the zoom buttons: this far clear of the border
 
 ns.DEFAULTS = { enabled = true, buttonsInMenu = true }

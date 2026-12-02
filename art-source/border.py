@@ -2,14 +2,15 @@
 game's tooltip border, tinted bronze), drawn at 2 texels per UI unit so it stays smooth at its size
 instead of stretching a 16-pixel border.
 
-From the outside in (UI units, 12 across): a thin dark outline, one bronze band (lit a little
+From the outside in (UI units, 9 across): a thin dark outline, one bronze band (lit a little
 brighter toward the outside, deeper toward the inside, like Hereabouts' bronze), a thin dark inner
-edge. No inner light line (0.1.7 had one; it read as a picture frame). Its outside corners are
+edge. No inner light line (0.1.7 had one; it read as a picture frame). 0.1.8's band was 12 across
+and lighter; this is thinner and in Hereabouts' darker bronze tones. Its outside corners are
 rounded (3); its inside is square, so the map fills it with no gaps.
 
     python3 art-source/border.py [--preview DIR]
 
-Writes Media/Border.tga: 64 x 64, one framed square; the game draws it as nine pieces (28-texel
+Writes Media/Border.tga: 64 x 64, one framed square; the game draws it as nine pieces (24-texel
 corners, the edges stretched from the middle of each side).
 """
 import os
@@ -24,16 +25,16 @@ SIZE, K, SS = 64, 2, 8            # texels; texels per UI unit; supersampling
 RADIUS = 3.0                      # outside corner radius (UI)
 # (at, colour) from the outside in, in UI units: colours between stops blend smoothly
 STOPS = [
-    (0.0, (20, 12, 5)),           # dark outline
-    (1.0, (20, 12, 5)),
-    (1.6, (204, 154, 88)),        # bronze, brightest toward the outside
-    (4.5, (182, 134, 74)),
-    (8.5, (146, 102, 52)),
-    (10.6, (122, 84, 40)),        # deeper toward the inside
-    (11.2, (30, 19, 9)),          # dark inner edge
-    (12.0, (30, 19, 9)),
+    (0.0, (18, 11, 5)),           # dark outline
+    (0.8, (18, 11, 5)),
+    (1.3, (156, 112, 62)),        # bronze (Hereabouts' tones), a little lighter toward the outside
+    (3.5, (138, 96, 50)),
+    (6.5, (108, 73, 36)),
+    (7.8, (90, 59, 28)),          # deeper toward the inside
+    (8.3, (28, 18, 8)),           # dark inner edge
+    (9.0, (28, 18, 8)),
 ]
-EDGE = 12.0
+EDGE = 9.0
 
 
 def draw():
