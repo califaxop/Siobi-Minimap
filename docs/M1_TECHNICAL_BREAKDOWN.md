@@ -385,3 +385,16 @@ Forever's ring band, the corner pieces, the etched marks and the north triangle 
   add-on button, with a 3-unit gap on both sides: to the button and to the border. It's sized to
   that room: 26 across. It never touches the border (its top at 9.5, the border to 7; its right at
   255, the border from 258).
+
+## 18. 0.1.7
+
+- **The border is Hereabouts' own, twice as thick.** Its lines measured from Hereabouts' border in
+  game, from the outside in: a dark outline (15, 8, 3), a medium bronze line (142, 98, 52), a dark
+  bronze band (93, 60, 29 to 80, 51, 23), a soft light line (180, 137, 80), a mid bronze line
+  (112, 85, 49), a dark inner edge (35, 23, 11). Each twice as wide: 12 across, with soft steps
+  between lines (no bright line on the outside as 0.1.6 had). Corners 14; the map is 243 and
+  reaches 11 under the border (still 265 across).
+- **The zone's plate narrows** by just what the sun needs to keep its 26 across, 3 clear of the
+  add-on button and the border (10 at this border: 152 to 142, its text 110 to 100, so it stays
+  clear of the clock). The plate's art has stretch margins (88 texels each side), so it narrows
+  cleanly.

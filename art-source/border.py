@@ -1,14 +1,15 @@
-"""Siobi Minimap's border (drawn, not copied): the style of Hereabouts' list border (the game's
-tooltip border, tinted bronze), a little thicker, drawn at 2 texels per UI unit so it stays sharp at
-its size instead of stretching a 16-pixel border.
+"""Siobi Minimap's border (drawn, not copied): Hereabouts' list border (the game's tooltip border,
+tinted bronze) at twice its thickness, in its colours (measured from it in game), drawn at 2 texels
+per UI unit with soft steps between its lines, so it stays smooth at that size instead of stretching
+a 16-pixel border.
 
-From the outside in (UI units): a dark outline, a bright bronze line, a dark bronze band, a thin
-lighter bevel, a dark inner edge; 7 across, its outside corners rounded (3), its inside square, so
-the map fills it with no gaps.
+From the outside in (UI units, 12 across): a dark outline, a medium bronze line, a dark bronze band,
+a soft light line, a mid bronze line, a dark inner edge. Its outside corners are rounded (3); its
+inside is square, so the map fills it with no gaps.
 
     python3 art-source/border.py [--preview DIR]
 
-Writes Media/Border.tga: 64 x 64, one framed square; the game draws it as nine pieces (16-texel
+Writes Media/Border.tga: 64 x 64, one framed square; the game draws it as nine pieces (28-texel
 corners, the edges stretched from the middle of each side).
 """
 import os
@@ -21,13 +22,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "Media")
 SIZE, K, SS = 64, 2, 8            # texels; texels per UI unit; supersampling
 RADIUS = 3.0                      # outside corner radius (UI)
-# (to, colour, alpha) from the outside in, in UI units
+SOFT = 0.35                       # each step between lines blends over this much (UI)
+# (to, colour) from the outside in, in UI units: Hereabouts' border, each of its lines twice as wide
 BANDS = [
-    (1.0, (38, 24, 11), 235),     # dark outline
-    (2.5, (214, 172, 112), 255),  # bright bronze line
-    (5.0, (92, 64, 34), 255),     # dark bronze band
-    (6.0, (150, 112, 68), 255),   # lighter bevel
-    (7.0, (24, 15, 7), 255),      # dark inner edge
+    (1.6, (15, 8, 3)),            # dark outline
+    (3.3, (142, 98, 52)),         # medium bronze
+    (5.0, (93, 60, 29)),          # dark bronze band...
+    (6.7, (80, 51, 23)),          # ...darkening
+    (8.4, (180, 137, 80)),        # the soft light line
+    (10.1, (112, 85, 49)),        # mid bronze
+    (12.0, (35, 23, 11)),         # dark inner edge
 ]
 
 
@@ -42,11 +46,14 @@ def draw():
     side = np.minimum.reduce([x, W - x, y, W - y])
     d = np.where(corner, R - np.hypot(x - cx, y - cy), side)
     rgba = np.zeros((S, S, 4))
-    lo = 0.0
-    for hi, col, a in BANDS:
-        m = (d >= lo) & (d < hi)
-        rgba[m, :3] = col; rgba[m, 3] = a
-        lo = hi
+    # colour across: each line's colour, blended into the next over SOFT at their boundary
+    col = np.zeros((S, S, 3)); col[:] = BANDS[0][1]
+    for (hi, _), (_, nxt) in zip(BANDS[:-1], BANDS[1:]):
+        t = np.clip((d - (hi - SOFT / 2)) / SOFT, 0, 1)[..., None]
+        col = col * (1 - t) + np.array(nxt, float) * t
+    rgba[..., :3] = col
+    # opaque within the border (soft at its outside edge), clear inside it
+    rgba[..., 3] = np.clip(d / 0.6, 0, 1) * 255 * (d < BANDS[-1][0])
     pre = rgba.copy(); pre[..., :3] *= pre[..., 3:] / 255
     small = pre.reshape(SIZE, SS, SIZE, SS, 4).mean((1, 3))
     al = small[..., 3:]

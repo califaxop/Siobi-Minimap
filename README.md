@@ -8,7 +8,7 @@ add-on buttons sit inside the frame at its top left, and the map, tracking, zoom
 other addons' minimap buttons keep working as normal (other addons' buttons are gathered into
 Blizzard's add-on button by default).
 
-**Status:** in development. Not released yet. 0.1.6 is the current test build (Milestone 2: the square map
+**Status:** in development. Not released yet. 0.1.7 is the current test build (Milestone 2: the square map
 and its frame).
 
 ## Commands

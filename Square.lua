@@ -24,7 +24,7 @@ end
 -- (it never touches it), sized to that room (up to its own size). Forever sets its scale and place
 -- when Edit Mode's size changes; ours goes back on after (the SetEditModeScale hook).
 Q.dielSize = 0
-local DIEL_GAP = 3
+local DIEL_SIZE, DIEL_GAP = 26, 3  -- the sun, across, and its gap to the add-on button and the border
 local function PlaceDiel()
   local diel = MinimapCluster and MinimapCluster.DielFrame
   local f = ns.Border.frame
@@ -62,6 +62,7 @@ Q.headerUnderneath = false
 Q.rowHeight = 23                 -- the zone's plate (152 x 23): the row's height
 Q.rowEnd = 0                     -- where the row ends, from the frame's left
 local CAL_OVERLAP = 4            -- the calendar overlaps the plate's right by 4 (Forever's anchor)
+local PLATE, ZONE_TEXT = 152, 110  -- the zone's plate and its text, as Blizzard makes them
 local function Outer() return ns.OUTER end
 
 local function PlaceContainer(container)
@@ -85,6 +86,20 @@ function Q.PlaceHeader()
   local left = ns.LINE + ns.PAD + tw / 2 + math.max(tw, bw) / 2
   local h = z:GetHeight()
   if h and h > 0 then Q.rowHeight = h end
+  -- the plate narrows just enough to leave the sun its room at the row's end (its art has stretch
+  -- margins, so it narrows cleanly); its text narrows with it, clear of the clock
+  local function W(fr, def) local x = type(fr) == "table" and fr.GetWidth and fr:GetWidth(); return (x and x > 0) and x or def end
+  local cal, ac = _G.GameTimeFrame, _G.AddonCompartmentFrame
+  local tail = -CAL_OVERLAP + W(cal, 23) + 1 + W(ac, 23)
+  local over = (left + PLATE + tail + 2 * DIEL_GAP + DIEL_SIZE) - (ns.OUTER - ns.LINE)
+  local plate = PLATE - math.max(0, math.min(30, over))
+  z:SetWidth(plate)
+  for _, key in ipairs({ "StateTexture", "AddTexture" }) do
+    local t = z[key]
+    if type(t) == "table" and t.SetWidth then t:SetWidth(plate) end
+  end
+  if _G.MinimapZoneText and _G.MinimapZoneText.SetWidth then _G.MinimapZoneText:SetWidth(ZONE_TEXT - (PLATE - plate)) end
+  Q.plate = plate
   z:ClearAllPoints()
   z:SetPoint("TOPLEFT", f, "TOPLEFT", left, -(ns.LINE + ns.PAD))
   Raise(z, level); Raise(t, level); Raise(tb, level + 1)
@@ -92,15 +107,13 @@ function Q.PlaceHeader()
   Raise(c.IndicatorFrame, level)
   Raise(_G.TimeManagerClockButton, level + 1)
   -- the add-on button: Blizzard hangs it under the calendar; it joins the row, right of the calendar
-  local ac, cal = _G.AddonCompartmentFrame, _G.GameTimeFrame
   if ac and cal then
     ac:ClearAllPoints()
     ac:SetPoint("LEFT", cal, "RIGHT", 1, 0)
     Raise(ac, level)
     Q.compartment = true
   end
-  local function W(fr, def) local x = type(fr) == "table" and fr.GetWidth and fr:GetWidth(); return (x and x > 0) and x or def end
-  Q.rowEnd = left + W(z, 152) - CAL_OVERLAP + W(cal, 23) + 1 + W(ac, 23)
+  Q.rowEnd = left + plate + tail
   Q.header = true
 end
 
