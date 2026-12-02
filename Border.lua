@@ -1,9 +1,9 @@
--- The square frame: a thicker version of Hereabouts' bronze list border (so the two sit flush
--- together): Media/Border.tga (art-source/border.py), drawn at 2 texels per UI unit so it
--- stays smooth (0.1.4 / 0.1.5 stretched the game's 16-pixel tooltip border, which blurred). Drawn as
--- nine pieces: four 8-unit corners and the four edges stretched from the middle of each side. Its
--- inside corners are square, so the map (square, reaching under the border's inner edge) fills it
--- with no gaps; a dark background just under the map shows only if something's off.
+-- The square frame, in the game's own Game Menu border: Blizzard's "Dialog" nine-slice layout
+-- (NineSliceUtil, the same DialogBorderTemplate pieces the Game Menu uses), drawn live from the
+-- game's files, so it matches the game's menus exactly. Its metal band sits 12 in from the layout's
+-- edge (a soft shadow outside it), so the layout's frame reaches 12 past ours; the band is 8.5
+-- across, the map reaching 7.5 under it, and the corners carry the menu's diamond studs.
+-- If the client has no NineSliceUtil, the addon's own drawn bronze border (Media/Border.tga) is used.
 local _, ns = ...
 local B = {}
 ns.Border = B
@@ -20,12 +20,47 @@ local function Piece(f, l, r, t, b)
   return tex
 end
 
+-- the Game Menu's border: the band 12 in from the layout's edge, 8.5 across
+B.DIALOG = { layout = "Dialog", outset = 12, line = 8.5, inset = 7.5 }
+
+local function Dialog(f)
+  if not (NineSliceUtil and NineSliceUtil.ApplyLayoutByName) then return nil end
+  local n = CreateFrame("Frame", "SiobiMinimapBorder", f)
+  n:SetPoint("TOPLEFT", f, "TOPLEFT", -B.DIALOG.outset, B.DIALOG.outset)
+  n:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", B.DIALOG.outset, -B.DIALOG.outset)
+  local ok = pcall(NineSliceUtil.ApplyLayoutByName, n, B.DIALOG.layout)
+  if not ok or not (n.TopLeftCorner and n.BottomEdge) then n:Hide(); return nil end
+  return n
+end
+
 function B.Create(minimap)
   local f = CreateFrame("Frame", "SiobiMinimapFrame", minimap)
   f:SetFrameLevel(minimap:GetFrameLevel() + 5)   -- over the map and its pins, under the header's buttons
   B.frame = f
+  -- the Game Menu's border when the client has it: its sizes set the map's
+  local nine = Dialog(f)
+  if nine then
+    ns.LINE, ns.INSET = B.DIALOG.line, B.DIALOG.inset
+    ns.MAP = ns.OUTER - 2 * ns.INSET
+    minimap:SetSize(ns.MAP, ns.MAP)
+  end
   f:SetPoint("TOPLEFT", minimap, "TOPLEFT", -ns.INSET, ns.INSET)
   f:SetPoint("BOTTOMRIGHT", minimap, "BOTTOMRIGHT", ns.INSET, -ns.INSET)
+  if nine then
+    B.nine, B.ok, B.kind = nine, true, "dialog"
+    B.joined = false
+    local bg = CreateFrame("Frame", "SiobiMinimapBackground", minimap:GetParent())
+    bg:SetFrameLevel(math.max(0, minimap:GetFrameLevel() - 1))
+    bg:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -2)
+    bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
+    local fill = bg:CreateTexture(nil, "BACKGROUND")
+    fill:SetAllPoints()
+    fill:SetColorTexture(0.03, 0.03, 0.03, 0.85)
+    B.bg = bg
+    if SiobiMinimap then SiobiMinimap.Border = SiobiMinimap.GetBorder() end
+    return f
+  end
+  B.kind = "drawn"
   local C, k, e = B.CORNER, BOX / TEX, 0.5 / TEX
   local pieces = {}
   -- corners (top left, top right, bottom left, bottom right)
@@ -57,15 +92,37 @@ function B.Create(minimap)
   fill:SetAllPoints()
   fill:SetColorTexture(0.03, 0.03, 0.03, 0.85)
   B.bg = bg
+  if SiobiMinimap then SiobiMinimap.Border = SiobiMinimap.GetBorder() end
   return f
 end
 
 -- Another frame joined flush below (Hereabouts' list, attached): the bottom corners go square, the
 -- sides running straight down and the bottom line across the full width, so the two read as one.
+local function JoinNine(n, on)
+  local o = B.DIALOG.outset
+  n.BottomLeftCorner:SetShown(not on); n.BottomRightCorner:SetShown(not on)
+  n.LeftEdge:ClearAllPoints(); n.RightEdge:ClearAllPoints(); n.BottomEdge:ClearAllPoints()
+  n.LeftEdge:SetPoint("TOPLEFT", n.TopLeftCorner, "BOTTOMLEFT")
+  n.RightEdge:SetPoint("TOPRIGHT", n.TopRightCorner, "BOTTOMRIGHT")
+  if on then
+    -- the sides run straight down (on into the list's), the bottom line spans between them: a divider
+    n.LeftEdge:SetPoint("BOTTOMLEFT", n, "BOTTOMLEFT")
+    n.RightEdge:SetPoint("BOTTOMRIGHT", n, "BOTTOMRIGHT")
+    n.BottomEdge:SetPoint("BOTTOMLEFT", n, "BOTTOMLEFT", o, 0)
+    n.BottomEdge:SetPoint("BOTTOMRIGHT", n, "BOTTOMRIGHT", -o, 0)
+  else
+    n.LeftEdge:SetPoint("BOTTOMLEFT", n.BottomLeftCorner, "TOPLEFT")
+    n.RightEdge:SetPoint("BOTTOMRIGHT", n.BottomRightCorner, "TOPRIGHT")
+    n.BottomEdge:SetPoint("BOTTOMLEFT", n.BottomLeftCorner, "BOTTOMRIGHT")
+    n.BottomEdge:SetPoint("BOTTOMRIGHT", n.BottomRightCorner, "BOTTOMLEFT")
+  end
+end
+
 function B.SetJoinedBelow(on)
   local f = B.frame
   if not f then return end
   on = on and true or false
+  if B.nine then JoinNine(B.nine, on); B.joined = on; return end
   local C = B.CORNER
   local c, e = f.corners, f.edges
   c[3]:SetShown(not on); c[4]:SetShown(not on)
@@ -79,8 +136,15 @@ end
 -- For our other addons (Hereabouts attaches its list below the minimap): the frame, the border's
 -- art and size, and the joined-below switch. Read only; nothing here changes Blizzard's frames.
 SiobiMinimap = {
-  API = 1,
+  API = 2,
   GetFrame = function() return B.frame end,
   SetJoinedBelow = function(on) ns.Try("joined", B.SetJoinedBelow, on) end,
-  Border = { file = FILE, k = BOX / TEX, e = 0.5 / TEX, corner = B.CORNER, line = ns.LINE },
+  -- the border: kind "dialog" (the Game Menu's: layout, outset, line) or "drawn" (file, k, e, corner, line)
+  GetBorder = function()
+    if B.kind == "dialog" then
+      return { kind = "dialog", layout = B.DIALOG.layout, outset = B.DIALOG.outset, line = B.DIALOG.line }
+    end
+    return { kind = "drawn", file = FILE, k = BOX / TEX, e = 0.5 / TEX, corner = B.CORNER, line = ns.LINE }
+  end,
 }
+SiobiMinimap.Border = SiobiMinimap.GetBorder()   -- (API 1 readers; refreshed once the frame is made)

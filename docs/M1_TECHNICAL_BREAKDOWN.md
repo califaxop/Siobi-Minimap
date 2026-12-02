@@ -438,3 +438,17 @@ corner's texture box, its width) and `SetJoinedBelow(on)`. With a frame joined b
 list, attached), the bottom corners go square: the sides run straight to the bottom and the bottom
 line runs the full width, so the two frames share one line and read as one. Nothing of Blizzard's
 changes.
+
+## 24. 0.1.13: the Game Menu's border
+
+The frame is now the game's own Game Menu border: Blizzard's "Dialog" nine-slice layout
+(`NineSliceUtil.ApplyLayoutByName`, the pieces `DialogBorderTemplate` uses, `UI-Frame-DiamondMetal-*`),
+drawn live from the game's files, so it matches the game's menus exactly. The layout's band sits 12
+in from its edge (a soft shadow outside), so its frame reaches 12 past ours; the band is 8.5 across,
+the map 250, reaching 7.5 under it (still 265 across). The corners carry the menu's diamond studs.
+The zone's plate narrows by 3 (to 149) to keep the sun's room. Without `NineSliceUtil` the addon's
+own drawn border is used.
+
+Joined below (Hereabouts' list attached, API 2): the bottom corners hide, the sides run straight to
+the layout's bottom (on into the list's), and the bottom line spans between them as a divider.
+Hereabouts draws the same layout with no top line or top corners, its sides running up.

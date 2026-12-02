@@ -34,7 +34,8 @@ function ns.Probe(arg)
   add(format("Siobi Minimap %s, build %s", tostring(C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ns.name, "Version")),
     tostring(select(2, GetBuildInfo()))))
   add("on: " .. tostring(ns.db and ns.db.enabled) .. ", square applied: " .. tostring(ns.Square.applied))
-  add("border (the game's tooltip border, bronze): " .. tostring(ns.Border.ok or false) .. ", header inside top left: " .. tostring(ns.Square.header or false))
+  add("border: " .. (ns.Border.kind == "dialog" and "the Game Menu's (Blizzard's Dialog nine-slice)" or "the addon's drawn one (no NineSliceUtil)")
+    .. ", joined below: " .. tostring(ns.Border.joined or false) .. ", header inside top left: " .. tostring(ns.Square.header or false))
   local c = MinimapCluster
   if c then
     local cs = c.MinimapContainer and c.MinimapContainer:GetScale() or 1
