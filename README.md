@@ -1,15 +1,18 @@
 # Siobi Minimap
 
-A square, resizable minimap for World of Warcraft: Forever, framed to sit flush with Hereabouts'
-quest list: the same bronze border, the same width.
+A square minimap for World of Warcraft: Forever, framed in your player frame's own bronze border,
+and made to sit flush with Hereabouts' quest list: the same width, attached as one frame.
 
 It isn't a new map: it's Forever's own minimap, made square. The zone, clock, calendar, tracking and
 add-on buttons sit inside the frame at its top left, and the map, tracking, zoom, rotation, mail and
 other addons' minimap buttons keep working as normal (other addons' buttons are gathered into
 Blizzard's add-on button by default).
 
-**Status:** in development. Not released yet. 0.1.18 is the current test build (Milestone 2: the square map
-and its frame).
+With Hereabouts installed, its list attaches under the minimap as one frame (Hereabouts: Settings,
+Tracker, "Attach under Siobi Minimap"), with a Hereabouts button that folds the list into a slim bar.
+
+## Recent changes
+- **1.0.0:** First release. Forever's own minimap, made square, in the player frame's bronze border. The zone, clock, calendar, tracking and add-on buttons sit inside the frame at its top left, with the day / night badge beside them; the coordinates and zoom buttons sit inside too. Other addons' minimap buttons are gathered into Blizzard's add-on button. Hereabouts attaches under it as one frame.
 
 ## Commands
 

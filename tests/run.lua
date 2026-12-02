@@ -38,7 +38,7 @@ hooksecurefunc = function(t, name, fn) local orig = t[name]; rawset(t, name, fun
 GetCVar = function(n) return MOCK.cvars[n] end
 GetCursorPosition = function() return MOCK.cursor[1], MOCK.cursor[2] end
 GetBuildInfo = function() return "1.60.1", "71139", "", 16001 end
-C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.18" end }
+C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "1.0.0" end }
 SlashCmdList = {}
 format = string.format
 PRINTS = {}
