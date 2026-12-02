@@ -38,7 +38,7 @@ hooksecurefunc = function(t, name, fn) local orig = t[name]; rawset(t, name, fun
 GetCVar = function(n) return MOCK.cvars[n] end
 GetCursorPosition = function() return MOCK.cursor[1], MOCK.cursor[2] end
 GetBuildInfo = function() return "1.60.1", "71139", "", 16001 end
-C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.17" end }
+C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.18" end }
 SlashCmdList = {}
 format = string.format
 PRINTS = {}
@@ -48,6 +48,7 @@ local ATLAS = {
   ["UI-HUD-Minimap-Frame-Circle"] = { file = 8026708, width = 253, height = 253, leftTexCoord = 509 / 1024, rightTexCoord = 1015 / 1024, topTexCoord = 1 / 1024, bottomTexCoord = 507 / 1024 },
   ["UI-HUD-Minimap-Frame-Pointer"] = { file = 8026708, width = 253, height = 253, leftTexCoord = 1 / 1024, rightTexCoord = 507 / 1024, topTexCoord = 509 / 1024, bottomTexCoord = 1015 / 1024 },
 }
+ATLAS["UI-HUD-UnitFrame-Player-PortraitOn"] = { file = 8036209, width = 198, height = 71, leftTexCoord = 1203 / 2048, rightTexCoord = 1599 / 2048, topTexCoord = 1 / 1024, bottomTexCoord = 143 / 1024 }
 C_Texture = { GetAtlasInfo = function(n) return ATLAS[n] end }
 -- Blizzard's NineSliceUtil: the "Dialog" layout (the Game Menu's border) makes its nine pieces
 NineSliceUtil = { ApplyLayoutByName = function(container, name)
@@ -139,7 +140,7 @@ local F = function() return SiobiMinimapFrame end
 
 test("login: the real Minimap gets a square mask and its size; Forever's round frame is hidden", function()
   assert(Minimap._mask == MASK, tostring(Minimap._mask))
-  assert(Minimap._w == 258.5 and Minimap._h == 258.5)
+  assert(Minimap._w == 259 and Minimap._h == 259)
   assert(MinimapCluster.MinimapContainer._w == 265, "the container fits the frame: " .. MinimapCluster.MinimapContainer._w)
   assert(MinimapCompassTexture._alpha == 0 and MinimapCompassTextureUnderlay._alpha == 0)
   assert(GetMinimapShape() == "SQUARE")
@@ -153,21 +154,20 @@ test("Blizzard's UpdateMinimapConfig (load, rotate) puts the round mask back: ou
   assert(MinimapCluster.ZoneTextButton._level == 11, "the header back over the frame: " .. tostring(MinimapCluster.ZoneTextButton._level))
 end)
 
-test("the frame: the Game Menu's own border (Blizzard's Dialog nine-slice, live), its band on the frame's edge, the map under it", function()
+test("the frame: the player frame's own border (its pieces, live), its band on the frame's edge, the map under it", function()
   local f = F()
-  local n = ns.Border.nine
-  assert(MOCK.layout == "Dialog" and n and n.TopLeftCorner and ns.Border.kind == "dialog")
-  -- the band lies 24 to 41 of 128 across a corner piece; Forever's pieces are 32 across: 6 to 10.25
-  local d = ns.Border.DialogSizes(32)
-  assert(d.outset == 6 and d.line == 4.25 and d.inset == 3.25)
-  local d64 = ns.Border.DialogSizes(64); assert(d64.outset == 12 and d64.line == 8.5)
-  ns.Border.DialogSizes(32)
-  -- the layout's frame reaches 6 past ours, so the band lies on our edge
-  assert(n._points[1][1] == "TOPLEFT" and n._points[1][4] == -6 and n._points[1][5] == 6)
-  assert(n._points[2][1] == "BOTTOMRIGHT" and n._points[2][4] == 6 and n._points[2][5] == -6)
-  -- the map 1 under the band's inner side: 258.5 (still 265 across)
-  assert(ns.LINE == 4.25 and ns.INSET == 3.25 and ns.MAP == 258.5 and Minimap._w == 258.5)
-  assert(f._points[1][4] == -3.25 and f._points[1][5] == 3.25)
+  local P = ns.Border.border.pieces
+  assert(ns.Border.kind == "unitframe" and P.TL._tex == 8036209, "drawn from the game's file")
+  -- the top right corner: x 380..392, y 21..33 of the 396 x 142 art; the top left the same, mirrored
+  local L, R = 1203 / 2048, 1599 / 2048
+  local c = P.TR._coords
+  assert(near(c[1], L + (R - L) * 380 / 396) and near(c[2], L + (R - L) * 392 / 396))
+  local m = P.TL._coords
+  assert(near(m[1], c[2]) and near(m[2], c[1]), "mirrored")
+  assert(P.TL._w == 6 and P.T._h == 6 and P.L._w == 6)
+  -- the band 3.5; the map 3 under it: 259 (still 265 across)
+  assert(ns.LINE == 3.5 and ns.INSET == 3 and ns.MAP == 259 and Minimap._w == 259)
+  assert(f._points[1][4] == -3 and f._points[1][5] == 3)
   assert(ns.Border.bg._level == 1, "the background below the map")
 end)
 
@@ -175,14 +175,14 @@ test("the header's buttons sit inside the frame at its top left, clear of the bo
   local z = MinimapCluster.ZoneTextButton
   local p = z._points[1]
   -- the tracking button (17, its button 23) hangs off the plate's left: its left edge 10 in
-  assert(p[1] == "TOPLEFT" and p[2] == F() and p[4] == 4.25 + 4 + 8.5 + 11.5 and p[5] == -8.25, p[4] .. " " .. p[5])
+  assert(p[1] == "TOPLEFT" and p[2] == F() and p[4] == 3.5 + 4 + 8.5 + 11.5 and p[5] == -7.5, p[4] .. " " .. p[5])
   assert(#z._points == 1)
   local a = AddonCompartmentFrame._points
   assert(#a == 1 and a[1][1] == "LEFT" and a[1][2] == GameTimeFrame and a[1][3] == "RIGHT", "the add-on button, right of the calendar")
   assert(GameTimeFrame._level == 11 and AddonCompartmentFrame._level == 11 and MinimapCluster.Tracking._level == 11)
-  -- the plate keeps its 152 (the sun has room); the row ends at 223.25
+  -- the plate keeps its 152 (the sun has room); the row ends at 222.5
   assert(ns.Square.plate == 152 and z._w == 152, tostring(ns.Square.plate))
-  assert(ns.Square.rowEnd == 28.25 + 152 - 4 + 23 + 1 + 23, tostring(ns.Square.rowEnd))
+  assert(ns.Square.rowEnd == 27.5 + 152 - 4 + 23 + 1 + 23, tostring(ns.Square.rowEnd))
   MinimapCluster:SetHeaderUnderneath(true)   -- Blizzard re-places them; ours again
   assert(#z._points == 1 and z._points[1][1] == "TOPLEFT" and AddonCompartmentFrame._points[1][2] == GameTimeFrame)
   MinimapCluster:SetHeaderUnderneath(false)
@@ -192,15 +192,15 @@ test("the day / night badge: in line with the header's row, right of the add-on 
   local d = MinimapCluster.DielFrame
   d._w = 42
   MinimapCluster:SetEditModeScale(1)
-  -- the room: the row's end (223.25) to the border (265 - 4.25) = 37.5; the sun 26, centred in it
+  -- the room: the row's end (222.5) to the border (265 - 3.5) = 39; the sun 26, centred in it
   assert(ns.Square.dielSize == 26, tostring(ns.Square.dielSize))
   local k = 26 / 42
   assert(near(d._scale, k))
   local p = d._points[1]
   assert(#d._points == 1 and p[1] == "CENTER" and p[2] == F() and p[3] == "TOPLEFT")
-  assert(near(p[4] * k, 242) and near(p[5] * k, -19.75), (p[4] * k) .. " " .. (p[5] * k))
-  -- clear of the border: top 19.75 - 13 = 6.75 (border to 4.25), right 242 + 13 = 255 (border from 260.75); 5.75 to the add-on button
-  assert(19.75 - 13 > 4.25 and 242 + 13 < 265 - 4.25 and 242 - 13 - 223.25 == 5.75)
+  assert(near(p[4] * k, 242) and near(p[5] * k, -19), (p[4] * k) .. " " .. (p[5] * k))
+  -- clear of the border: top 19 - 13 = 6 (border to 3.5), right 242 + 13 = 255 (border from 261.5); 6.5 to the add-on button
+  assert(19 - 13 > 3.5 and 242 + 13 < 265 - 3.5 and 242 - 13 - 222.5 == 6.5)
   d._scale = 2; MinimapCluster:SetEditModeScale(0.5)   -- Forever re-scales it: ours goes back on
   assert(near(d._scale, k))
   MinimapCluster:SetEditModeScale(1)
@@ -221,7 +221,7 @@ end)
 test("coordinates: inside the frame at the map's bottom middle, clear of the border, in a bordered box only while there's text", function()
   local pc = MinimapCluster.MinimapContainer.PlayerCoords
   local p = pc._points[1]
-  assert(p[1] == "BOTTOM" and p[2] == Minimap and p[4] == 0 and p[5] == 10, tostring(p[5]))
+  assert(p[1] == "BOTTOM" and p[2] == Minimap and p[4] == 0 and p[5] == 9.5, tostring(p[5]))
   local back = ns.Square.coordsBack
   assert(back._backdrop.edgeFile == "Interface\\Tooltips\\UI-Tooltip-Border" and back._backdrop.edgeSize == 12, "Hereabouts' border")
   assert(back._border[1] == 0.86 and back._border[3] == 0.36, "bronze")
@@ -233,8 +233,8 @@ end)
 
 test("zoom buttons: inside the frame at the middle of its right side, clear of the border, shown all the time", function()
   local p = Minimap.ZoomIn._points[1]
-  assert(p[1] == "CENTER" and p[2] == Minimap and p[4] == 129.25 - 1 - 4 - 8.5 and p[5] == 7, tostring(p[4]))
-  assert(Minimap.ZoomOut._points[1][4] == 115.75 and Minimap.ZoomOut._points[1][5] == -8)
+  assert(p[1] == "CENTER" and p[2] == Minimap and p[4] == 129.5 - 0.5 - 4 - 8.5 and p[5] == 7, tostring(p[4]))
+  assert(Minimap.ZoomOut._points[1][4] == 116.5 and Minimap.ZoomOut._points[1][5] == -8)
   assert(Minimap.ZoomIn._level == 10, "over the frame (7)")
   assert(Minimap.ZoomIn._shown and Minimap.ZoomOut._shown, "shown")
   Minimap.ZoomIn:Hide(); Minimap.ZoomOut:Hide()
@@ -265,7 +265,7 @@ test("/smm probe reports without an error; rect and square switch the map's heig
   assert(text:find("SQUARE", 1, true) and text:find("Edit Mode box (the cluster): 265 x 265", 1, true), text)
   assert(text:find("header inside top left: true", 1, true), text)
   SlashCmdList.SIOBIMINIMAP("probe rect"); assert(Minimap._h == 170)
-  SlashCmdList.SIOBIMINIMAP("probe square"); assert(Minimap._h == 258.5)
+  SlashCmdList.SIOBIMINIMAP("probe square"); assert(Minimap._h == 259)
   assert(next(ns.errors) == nil, "no errors caught")
 end)
 
@@ -284,21 +284,23 @@ test("addons' minimap buttons go in Blizzard's add-on button by default; /smm bu
   assert(DBIcon.menu.a)
 end)
 
-test("for Hereabouts: SiobiMinimap (API 2): the frame, the border (the Game Menu's), and joined below four studs, flush", function()
-  assert(SiobiMinimap and SiobiMinimap.API == 2 and SiobiMinimap.GetFrame() == F())
+test("for Hereabouts: SiobiMinimap (API 3): the frame, the border's size, a border like ours, joined below four corners and flush", function()
+  assert(SiobiMinimap and SiobiMinimap.API == 3 and SiobiMinimap.GetFrame() == F())
   local b = SiobiMinimap.GetBorder()
-  assert(b.kind == "dialog" and b.layout == "Dialog" and b.outset == 6 and b.line == 4.25)
-  assert(SiobiMinimap.Border.kind == "dialog", "refreshed once the frame was made")
-  local n = ns.Border.nine
+  assert(b.kind == "unitframe" and b.line == 3.5 and b.inset == 3 and b.size == 6)
+  -- a border like ours on another frame, its top open (a list joined below the minimap)
+  local other = obj("Other")
+  local ob = SiobiMinimap.NewBorder(other)
+  ob:Layout(true, false)
+  assert(ob.kind == "unitframe" and not ob.pieces.TL._shown and not ob.pieces.T._shown and ob.pieces.BL._shown)
+  assert(ob.pieces.L._points[1][3] == 0, "its left side runs to its top")
+  -- ours joined below: our bottom corners and line go, the sides run down, no fill under the map
+  local P = ns.Border.border.pieces
   SiobiMinimap.SetJoinedBelow(true)
-  -- four studs in all: our bottom corners and bottom line go, the sides run down, the map flush into the list
-  assert(not n.BottomLeftCorner._shown and not n.BottomRightCorner._shown and n.TopLeftCorner._shown)
-  assert(not n.BottomEdge._shown and not ns.Border.bg._shown, "no line, no fill under the map")
-  assert(n.LeftEdge._points[2][1] == "BOTTOMLEFT" and n.LeftEdge._points[2][2] == n, "the left side runs to the bottom")
-  assert(SiobiMinimap.GetBorder().inset == 3.25, "where the map's bottom edge is, for the list")
+  assert(not P.BL._shown and not P.BR._shown and not P.B._shown and P.TL._shown and not ns.Border.bg._shown)
+  assert(P.L._points[2][1] == "BOTTOMLEFT" and P.L._points[2][3] == 0, "the left side runs to the bottom")
   SiobiMinimap.SetJoinedBelow(false)
-  assert(n.BottomLeftCorner._shown and n.BottomEdge._shown and ns.Border.bg._shown)
-  assert(n.LeftEdge._points[2][2] == n.BottomLeftCorner and n.BottomEdge._points[1][2] == n.BottomLeftCorner)
+  assert(P.BL._shown and P.B._shown and ns.Border.bg._shown and P.L._points[2][3] == 6)
 end)
 
 test("off: saved for the next /reload", function()

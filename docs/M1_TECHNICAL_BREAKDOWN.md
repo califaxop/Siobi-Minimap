@@ -481,3 +481,18 @@ frame) inside the band. Now the piece's size is read from the game when the bord
 41 of the piece's 128 texels across (Forever's -c60 art, measured): at 32, the layout reaches 6 past
 our frame, the band is 4.25 across on our edge, and the map (258.5) reaches 1 under it. Hereabouts
 reads the same numbers (`GetBorder()`), so it's fixed with this too.
+
+## 29. 0.1.18: the player frame's border
+
+The Game Menu border looked out of place against the rest of the UI. The frame is now the player
+frame's own border: the bronze band, clipped corners and soft inner shadow round its name and bars
+(`UI-HUD-UnitFrame-Player-PortraitOn`, Forever's -c60 art), drawn live as nine pieces cut from it
+(2x texels of the 396 x 142 art): its right corners (x 380..392, y 21..33 and 109..121; mirrored for
+the left), and one-texel runs of its top (y 21..33), bottom (y 109..121) and right side (x 380..392,
+between the bars' dividers), each 6 UI units deep. Only the border is cut, not the frame's dark
+fill. The band is 3.5 across; the map (259) reaches 3 under it. The Dialog nine-slice is gone; the
+drawn border stays as the fallback.
+
+API 3: `SiobiMinimap.NewBorder(frame)` makes the same border on another addon's frame, with
+`:Layout(openTop, openBottom)`; Hereabouts uses it for the attached list (its top open), so the two
+match exactly. Joined below, our bottom corners and line hide and our sides run on.

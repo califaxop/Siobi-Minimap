@@ -1,109 +1,121 @@
--- The square frame, in the game's own Game Menu border: Blizzard's "Dialog" nine-slice layout
--- (NineSliceUtil, the same DialogBorderTemplate pieces the Game Menu uses), drawn live from the
--- game's files, so it matches the game's menus exactly. Its metal band sits in from the layout's
--- edge (a soft shadow outside it): 24 to 41 of the art's 128 texels across a corner piece. The
--- piece's size is read from the game when the border is made (Forever draws them 32 across: the
--- band 6 to 10.25 in), so the layout's frame reaches just far enough past ours that the band lies
--- on our edge, and the map reaches 1 under the band's inner side.
--- If the client has no NineSliceUtil, the addon's own drawn bronze border (Media/Border.tga) is used.
+-- The square frame, in the game's own player-frame border: the bronze band, clipped corners and
+-- soft inner shadow round the name and bars of Forever's player frame (the atlas
+-- "UI-HUD-UnitFrame-Player-PortraitOn"), drawn live from the game's files as nine pieces cut from
+-- it: its top-right and bottom-right corners (mirrored for the left), and a one-texel run of its
+-- top, bottom and right sides, stretched. Only the border is cut; the frame's dark fill isn't.
+-- The same pieces are offered to Hereabouts (SiobiMinimap.NewBorder), so the two match.
+-- If the client lacks the atlas, the addon's own drawn bronze border (Media/Border.tga) is used.
 local _, ns = ...
 local B = {}
 ns.Border = B
 
 local FILE = "Interface\\AddOns\\SiobiMinimap\\Media\\Border"
-local TEX, BOX = 64, 16            -- the file, texels; a corner's box, texels (8 UI units at 2 per unit)
-B.CORNER = BOX / 2                 -- UI units
+local TEX, BOX = 64, 16            -- the drawn fallback: the file, texels; a corner's box (8 UI units)
+B.CORNER = BOX / 2
 B.BRONZE = { 0.86, 0.66, 0.36 }    -- Hereabouts' border tint (the coordinates' box uses it)
 
-local function Piece(f, l, r, t, b)
-  local tex = f:CreateTexture(nil, "BORDER")
-  tex:SetTexture(FILE)
-  tex:SetTexCoord(l, r, t, b)
-  return tex
+-- The player frame's art, at 2x: 396 x 142 texels. Where its border's pieces are (x0, x1, y0, y1):
+-- its right corners (the chamfer, the band, the inner shadow), a column of its top and bottom
+-- sides, and a row of its right side between the bars' dividers. 12 texels deep: 6 UI units.
+B.UNIT = {
+  atlas = "UI-HUD-UnitFrame-Player-PortraitOn", w = 396, h = 142,
+  TR = { 380, 392, 21, 33 }, BR = { 380, 392, 109, 121 },
+  T = { 299.5, 300.5, 21, 33 }, B = { 299.5, 300.5, 109, 121 }, R = { 380, 392, 74.5, 75.5 },
+  size = 6,      -- a piece, UI units
+  line = 3.5,    -- the band (with its chamfer), in from the outside
+  inset = 3,     -- the map reaches this far under it
+}
+
+local function AtlasBox(atlas)
+  local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
+  if not info or not info.file then return nil end
+  return info.file, info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
 end
 
--- the Game Menu's border: where its band lies across a corner piece (texels of 128), and so, from
--- the piece's size in game, how far out the layout's frame reaches (outset), the band's width
--- (line) and how far the map reaches under it (inset)
-B.DIALOG = { layout = "Dialog", piece = 32, outset = 6, line = 4.25, inset = 3.25 }
-local BAND_OUT, BAND_IN = 24 / 128, 41 / 128
-
-function B.DialogSizes(piece)
-  if not piece or piece <= 0 then piece = 32 end
-  local d = B.DIALOG
-  d.piece = piece
-  d.outset = piece * BAND_OUT
-  d.line = piece * (BAND_IN - BAND_OUT)
-  d.inset = d.line - 1
-  return d
+-- the nine pieces laid out on their parent's edges; a side left open (no line, no corners, the
+-- sides running on) for a frame joined there
+local function Lay(P, C, openTop, openBottom)
+  for _, k in ipairs({ "TL", "TR", "BL", "BR" }) do P[k]:ClearAllPoints(); P[k]:SetSize(C, C) end
+  P.TL:SetPoint("TOPLEFT"); P.TR:SetPoint("TOPRIGHT"); P.BL:SetPoint("BOTTOMLEFT"); P.BR:SetPoint("BOTTOMRIGHT")
+  P.TL:SetShown(not openTop); P.TR:SetShown(not openTop); P.T:SetShown(not openTop)
+  P.BL:SetShown(not openBottom); P.BR:SetShown(not openBottom); P.B:SetShown(not openBottom)
+  local top, bottom = openTop and 0 or C, openBottom and 0 or C
+  P.T:ClearAllPoints(); P.T:SetPoint("TOPLEFT", C, 0); P.T:SetPoint("TOPRIGHT", -C, 0); P.T:SetHeight(C)
+  P.B:ClearAllPoints(); P.B:SetPoint("BOTTOMLEFT", C, 0); P.B:SetPoint("BOTTOMRIGHT", -C, 0); P.B:SetHeight(C)
+  P.L:ClearAllPoints(); P.L:SetPoint("TOPLEFT", 0, -top); P.L:SetPoint("BOTTOMLEFT", 0, bottom); P.L:SetWidth(C)
+  P.R:ClearAllPoints(); P.R:SetPoint("TOPRIGHT", 0, -top); P.R:SetPoint("BOTTOMRIGHT", 0, bottom); P.R:SetWidth(C)
 end
 
-local function Dialog(f)
-  if not (NineSliceUtil and NineSliceUtil.ApplyLayoutByName) then return nil end
-  local n = CreateFrame("Frame", "SiobiMinimapBorder", f)
-  local ok = pcall(NineSliceUtil.ApplyLayoutByName, n, B.DIALOG.layout)
-  if not ok or not (n.TopLeftCorner and n.BottomEdge) then n:Hide(); return nil end
-  local d = B.DialogSizes(n.TopLeftCorner.GetWidth and n.TopLeftCorner:GetWidth())
-  n:SetPoint("TOPLEFT", f, "TOPLEFT", -d.outset, d.outset)
-  n:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", d.outset, -d.outset)
-  return n
+-- A border on `parent` (its edges on the parent's): the player frame's pieces. :Layout(openTop,
+-- openBottom) leaves a side open for a frame joined there.
+function B.NewBorder(parent)
+  local U = B.UNIT
+  local file, L, R, T, Bt = AtlasBox(U.atlas)
+  if not file then return nil end
+  local P = {}
+  local function piece(key, p, mirror)
+    local x0, x1 = L + (R - L) * p[1] / U.w, L + (R - L) * p[2] / U.w
+    local y0, y1 = T + (Bt - T) * p[3] / U.h, T + (Bt - T) * p[4] / U.h
+    if mirror then x0, x1 = x1, x0 end
+    local t = parent:CreateTexture(nil, "BORDER")
+    t:SetTexture(file)
+    t:SetTexCoord(x0, x1, y0, y1)
+    P[key] = t
+  end
+  piece("TL", U.TR, true); piece("TR", U.TR); piece("BL", U.BR, true); piece("BR", U.BR)
+  piece("T", U.T); piece("B", U.B); piece("L", U.R, true); piece("R", U.R)
+  local o = { pieces = P, kind = "unitframe" }
+  function o:Layout(openTop, openBottom)
+    Lay(P, U.size, openTop, openBottom)
+    self.openTop, self.openBottom = openTop and true or false, openBottom and true or false
+  end
+  o:Layout(false, false)
+  return o
+end
+
+-- the drawn fallback: Media/Border.tga as nine pieces (8-unit corners, edges from each side's middle)
+local function DrawnBorder(f)
+  local C, k, e = B.CORNER, BOX / TEX, 0.5 / TEX
+  local function Piece(l, r, t, b)
+    local tex = f:CreateTexture(nil, "BORDER")
+    tex:SetTexture(FILE); tex:SetTexCoord(l, r, t, b)
+    return tex
+  end
+  local P = {}
+  P.TL = Piece(0, k, 0, k); P.TR = Piece(1 - k, 1, 0, k); P.BL = Piece(0, k, 1 - k, 1); P.BR = Piece(1 - k, 1, 1 - k, 1)
+  P.T = Piece(0.5 - e, 0.5 + e, 0, k); P.B = Piece(0.5 - e, 0.5 + e, 1 - k, 1)
+  P.L = Piece(0, k, 0.5 - e, 0.5 + e); P.R = Piece(1 - k, 1, 0.5 - e, 0.5 + e)
+  local o = { pieces = P, kind = "drawn" }
+  function o:Layout(openTop, openBottom)
+    Lay(P, C, openTop, openBottom)
+    self.openTop, self.openBottom = openTop and true or false, openBottom and true or false
+  end
+  o:Layout(false, false)
+  return o
 end
 
 function B.Create(minimap)
   local f = CreateFrame("Frame", "SiobiMinimapFrame", minimap)
   f:SetFrameLevel(minimap:GetFrameLevel() + 5)   -- over the map and its pins, under the header's buttons
   B.frame = f
-  -- the Game Menu's border when the client has it: its sizes set the map's
-  local nine = Dialog(f)
-  if nine then
-    ns.LINE, ns.INSET = B.DIALOG.line, B.DIALOG.inset
-    ns.MAP = ns.OUTER - 2 * ns.INSET
-    minimap:SetSize(ns.MAP, ns.MAP)
+  local border = B.NewBorder(f)
+  if border then
+    B.kind = "unitframe"
+    ns.LINE, ns.INSET = B.UNIT.line, B.UNIT.inset
+  else
+    border = DrawnBorder(f)
+    B.kind = "drawn"
   end
+  ns.MAP = ns.OUTER - 2 * ns.INSET
+  minimap:SetSize(ns.MAP, ns.MAP)
   f:SetPoint("TOPLEFT", minimap, "TOPLEFT", -ns.INSET, ns.INSET)
   f:SetPoint("BOTTOMRIGHT", minimap, "BOTTOMRIGHT", ns.INSET, -ns.INSET)
-  if nine then
-    B.nine, B.ok, B.kind = nine, true, "dialog"
-    B.joined = false
-    local bg = CreateFrame("Frame", "SiobiMinimapBackground", minimap:GetParent())
-    bg:SetFrameLevel(math.max(0, minimap:GetFrameLevel() - 1))
-    bg:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -2)
-    bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
-    local fill = bg:CreateTexture(nil, "BACKGROUND")
-    fill:SetAllPoints()
-    fill:SetColorTexture(0.03, 0.03, 0.03, 0.85)
-    B.bg = bg
-    if SiobiMinimap then SiobiMinimap.Border = SiobiMinimap.GetBorder() end
-    return f
-  end
-  B.kind = "drawn"
-  local C, k, e = B.CORNER, BOX / TEX, 0.5 / TEX
-  local pieces = {}
-  -- corners (top left, top right, bottom left, bottom right)
-  for _, c in ipairs({ { "TOPLEFT", 0, k, 0, k }, { "TOPRIGHT", 1 - k, 1, 0, k },
-    { "BOTTOMLEFT", 0, k, 1 - k, 1 }, { "BOTTOMRIGHT", 1 - k, 1, 1 - k, 1 } }) do
-    local t = Piece(f, c[2], c[3], c[4], c[5])
-    t:SetSize(C, C); t:SetPoint(c[1])
-    pieces[#pieces + 1] = t
-  end
-  -- edges: the middle column / row of each side, stretched
-  local top = Piece(f, 0.5 - e, 0.5 + e, 0, k)
-  top:SetPoint("TOPLEFT", C, 0); top:SetPoint("TOPRIGHT", -C, 0); top:SetHeight(C)
-  local bottom = Piece(f, 0.5 - e, 0.5 + e, 1 - k, 1)
-  bottom:SetPoint("BOTTOMLEFT", C, 0); bottom:SetPoint("BOTTOMRIGHT", -C, 0); bottom:SetHeight(C)
-  local left = Piece(f, 0, k, 0.5 - e, 0.5 + e)
-  left:SetPoint("TOPLEFT", 0, -C); left:SetPoint("BOTTOMLEFT", 0, C); left:SetWidth(C)
-  local right = Piece(f, 1 - k, 1, 0.5 - e, 0.5 + e)
-  right:SetPoint("TOPRIGHT", 0, -C); right:SetPoint("BOTTOMRIGHT", 0, C); right:SetWidth(C)
-  f.edges = { top = top, bottom = bottom, left = left, right = right }
-  f.corners = pieces
-  B.ok = true
-  B.joined = false
+  B.border, B.ok, B.joined = border, true, false
   -- the dark background, on a frame just under the map, never over it
   local bg = CreateFrame("Frame", "SiobiMinimapBackground", minimap:GetParent())
   bg:SetFrameLevel(math.max(0, minimap:GetFrameLevel() - 1))
-  bg:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -2)
-  bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
+  bg:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+  bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
   local fill = bg:CreateTexture(nil, "BACKGROUND")
   fill:SetAllPoints()
   fill:SetColorTexture(0.03, 0.03, 0.03, 0.85)
@@ -112,61 +124,34 @@ function B.Create(minimap)
   return f
 end
 
--- Another frame joined flush below (Hereabouts' list, attached): the bottom corners go square, the
--- sides running straight down and the bottom line across the full width, so the two read as one.
-local function JoinNine(n, on)
-  local o = B.DIALOG.outset
-  n.BottomLeftCorner:SetShown(not on); n.BottomRightCorner:SetShown(not on)
-  n.BottomEdge:SetShown(not on)
-  if B.bg then B.bg:SetShown(not on) end   -- (the list's background takes over below the map)
-  n.LeftEdge:ClearAllPoints(); n.RightEdge:ClearAllPoints(); n.BottomEdge:ClearAllPoints()
-  n.LeftEdge:SetPoint("TOPLEFT", n.TopLeftCorner, "BOTTOMLEFT")
-  n.RightEdge:SetPoint("TOPRIGHT", n.TopRightCorner, "BOTTOMRIGHT")
-  if on then
-    -- the sides run straight down (on into the list's); no bottom line: the map runs flush into the
-    -- list below (which starts right at the map's bottom edge)
-    n.LeftEdge:SetPoint("BOTTOMLEFT", n, "BOTTOMLEFT")
-    n.RightEdge:SetPoint("BOTTOMRIGHT", n, "BOTTOMRIGHT")
-    n.BottomEdge:SetPoint("BOTTOMLEFT", n, "BOTTOMLEFT", o, 0)
-    n.BottomEdge:SetPoint("BOTTOMRIGHT", n, "BOTTOMRIGHT", -o, 0)
-  else
-    n.LeftEdge:SetPoint("BOTTOMLEFT", n.BottomLeftCorner, "TOPLEFT")
-    n.RightEdge:SetPoint("BOTTOMRIGHT", n.BottomRightCorner, "TOPRIGHT")
-    n.BottomEdge:SetPoint("BOTTOMLEFT", n.BottomLeftCorner, "BOTTOMRIGHT")
-    n.BottomEdge:SetPoint("BOTTOMRIGHT", n.BottomRightCorner, "BOTTOMLEFT")
-  end
-end
-
+-- Another frame joined flush below (Hereabouts' list, attached): our bottom corners and line go and
+-- our sides run on into its (it draws no top), so the two read as one frame with four corners and
+-- nothing between the map and the list; the dark fill under the map goes too.
 function B.SetJoinedBelow(on)
-  local f = B.frame
-  if not f then return end
+  if not (B.frame and B.border) then return end
   on = on and true or false
-  -- joined: four studs in all (our top two, the list's bottom two): our bottom corners and bottom
-  -- line go, our sides run straight down into the list's, and the map runs flush into the list
-  if B.nine then JoinNine(B.nine, on); B.joined = on; return end
-  local C = B.CORNER
-  local c, e = f.corners, f.edges
-  c[3]:SetShown(not on); c[4]:SetShown(not on)
-  local inset = on and 0 or C
-  e.left:ClearAllPoints(); e.left:SetPoint("TOPLEFT", 0, -C); e.left:SetPoint("BOTTOMLEFT", 0, inset)
-  e.right:ClearAllPoints(); e.right:SetPoint("TOPRIGHT", 0, -C); e.right:SetPoint("BOTTOMRIGHT", 0, inset)
-  e.bottom:ClearAllPoints(); e.bottom:SetPoint("BOTTOMLEFT", inset, 0); e.bottom:SetPoint("BOTTOMRIGHT", -inset, 0)
+  B.border:Layout(false, on)
+  if B.bg then B.bg:SetShown(not on) end
   B.joined = on
 end
 
 -- For our other addons (Hereabouts attaches its list below the minimap): the frame, the border's
--- art and size, and the joined-below switch. Read only; nothing here changes Blizzard's frames.
+-- size, a border like ours for their own frames, and the joined-below switch.
 SiobiMinimap = {
-  API = 2,
+  API = 3,
   GetFrame = function() return B.frame end,
   SetJoinedBelow = function(on) ns.Try("joined", B.SetJoinedBelow, on) end,
-  -- the border: kind "dialog" (the Game Menu's: layout, outset, line) or "drawn" (file, k, e, corner, line)
+  -- kind "unitframe" (the player frame's) or "drawn"; line: the band; inset: how far the map's
+  -- bottom edge sits above our frame's bottom (a list joined below starts there)
   GetBorder = function()
-    if B.kind == "dialog" then
-      -- inset: how far the map's bottom edge sits above our frame's bottom (the list starts there)
-      return { kind = "dialog", layout = B.DIALOG.layout, outset = B.DIALOG.outset, line = B.DIALOG.line, inset = B.DIALOG.inset, piece = B.DIALOG.piece }
-    end
-    return { kind = "drawn", file = FILE, k = BOX / TEX, e = 0.5 / TEX, corner = B.CORNER, line = ns.LINE }
+    return { kind = B.kind or "unitframe", line = ns.LINE, inset = ns.INSET, size = B.UNIT.size }
+  end,
+  -- a border like ours on another addon's frame (its edges on the frame's): :Layout(openTop, openBottom)
+  NewBorder = function(parent)
+    local ok, o = pcall(B.NewBorder, parent)
+    if ok and o then return o end
+    local ok2, d = pcall(DrawnBorder, parent)
+    return ok2 and d or nil
   end,
 }
-SiobiMinimap.Border = SiobiMinimap.GetBorder()   -- (API 1 readers; refreshed once the frame is made)
+SiobiMinimap.Border = SiobiMinimap.GetBorder()
