@@ -1,8 +1,10 @@
 -- The square frame, in the game's own Game Menu border: Blizzard's "Dialog" nine-slice layout
 -- (NineSliceUtil, the same DialogBorderTemplate pieces the Game Menu uses), drawn live from the
--- game's files, so it matches the game's menus exactly. Its metal band sits 12 in from the layout's
--- edge (a soft shadow outside it), so the layout's frame reaches 12 past ours; the band is 8.5
--- across, the map reaching 7.5 under it, and the corners carry the menu's diamond studs.
+-- game's files, so it matches the game's menus exactly. Its metal band sits in from the layout's
+-- edge (a soft shadow outside it): 24 to 41 of the art's 128 texels across a corner piece. The
+-- piece's size is read from the game when the border is made (Forever draws them 32 across: the
+-- band 6 to 10.25 in), so the layout's frame reaches just far enough past ours that the band lies
+-- on our edge, and the map reaches 1 under the band's inner side.
 -- If the client has no NineSliceUtil, the addon's own drawn bronze border (Media/Border.tga) is used.
 local _, ns = ...
 local B = {}
@@ -20,16 +22,30 @@ local function Piece(f, l, r, t, b)
   return tex
 end
 
--- the Game Menu's border: the band 12 in from the layout's edge, 8.5 across
-B.DIALOG = { layout = "Dialog", outset = 12, line = 8.5, inset = 7.5 }
+-- the Game Menu's border: where its band lies across a corner piece (texels of 128), and so, from
+-- the piece's size in game, how far out the layout's frame reaches (outset), the band's width
+-- (line) and how far the map reaches under it (inset)
+B.DIALOG = { layout = "Dialog", piece = 32, outset = 6, line = 4.25, inset = 3.25 }
+local BAND_OUT, BAND_IN = 24 / 128, 41 / 128
+
+function B.DialogSizes(piece)
+  if not piece or piece <= 0 then piece = 32 end
+  local d = B.DIALOG
+  d.piece = piece
+  d.outset = piece * BAND_OUT
+  d.line = piece * (BAND_IN - BAND_OUT)
+  d.inset = d.line - 1
+  return d
+end
 
 local function Dialog(f)
   if not (NineSliceUtil and NineSliceUtil.ApplyLayoutByName) then return nil end
   local n = CreateFrame("Frame", "SiobiMinimapBorder", f)
-  n:SetPoint("TOPLEFT", f, "TOPLEFT", -B.DIALOG.outset, B.DIALOG.outset)
-  n:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", B.DIALOG.outset, -B.DIALOG.outset)
   local ok = pcall(NineSliceUtil.ApplyLayoutByName, n, B.DIALOG.layout)
   if not ok or not (n.TopLeftCorner and n.BottomEdge) then n:Hide(); return nil end
+  local d = B.DialogSizes(n.TopLeftCorner.GetWidth and n.TopLeftCorner:GetWidth())
+  n:SetPoint("TOPLEFT", f, "TOPLEFT", -d.outset, d.outset)
+  n:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", d.outset, -d.outset)
   return n
 end
 
@@ -148,7 +164,7 @@ SiobiMinimap = {
   GetBorder = function()
     if B.kind == "dialog" then
       -- inset: how far the map's bottom edge sits above our frame's bottom (the list starts there)
-      return { kind = "dialog", layout = B.DIALOG.layout, outset = B.DIALOG.outset, line = B.DIALOG.line, inset = B.DIALOG.inset }
+      return { kind = "dialog", layout = B.DIALOG.layout, outset = B.DIALOG.outset, line = B.DIALOG.line, inset = B.DIALOG.inset, piece = B.DIALOG.piece }
     end
     return { kind = "drawn", file = FILE, k = BOX / TEX, e = 0.5 / TEX, corner = B.CORNER, line = ns.LINE }
   end,

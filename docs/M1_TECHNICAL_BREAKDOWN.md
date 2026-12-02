@@ -471,3 +471,13 @@ Hereabouts draws no top line or top corners. Hereabouts, while attached, moves w
 Joined below, no line between the map and the list (your call: it didn't belong): our bottom line
 and the dark fill under the map hide too, and Hereabouts starts right at the map's bottom edge
 (`GetBorder().inset`, 7.5 above our frame's bottom), the sides running straight through.
+
+## 28. 0.1.17: the Game Menu border's real size
+
+In game the Dialog layout's pieces are 32 across, not the 64 the atlas tables suggested, so the
+band sat about 6 further out than computed: gaps inside it on both addons, and Edit Mode's box (our
+frame) inside the band. Now the piece's size is read from the game when the border is made
+(`TopLeftCorner:GetWidth()`, 32 if the client doesn't say) and the rest follows: the band lies 24 to
+41 of the piece's 128 texels across (Forever's -c60 art, measured): at 32, the layout reaches 6 past
+our frame, the band is 4.25 across on our edge, and the map (258.5) reaches 1 under it. Hereabouts
+reads the same numbers (`GetBorder()`), so it's fixed with this too.
