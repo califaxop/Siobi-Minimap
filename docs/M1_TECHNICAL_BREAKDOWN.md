@@ -452,3 +452,9 @@ own drawn border is used.
 Joined below (Hereabouts' list attached, API 2): the bottom corners hide, the sides run straight to
 the layout's bottom (on into the list's), and the bottom line spans between them as a divider.
 Hereabouts draws the same layout with no top line or top corners, its sides running up.
+
+## 25. 0.1.14
+
+Joined below, the Game Menu border keeps all its corners (your call: it's the game's own design).
+Hereabouts lays its top line exactly over the minimap's bottom line (8.5 up into it), the two
+layouts' corner pieces meeting in the game's own joint, one stud each side.
