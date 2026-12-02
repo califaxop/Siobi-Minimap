@@ -170,10 +170,10 @@ local function PlaceCoords()
 end
 
 -- Blizzard's zoom buttons (+ and -) are placed for the round map's lower right, and shown only
--- while the mouse is over the map. They go inside the frame at the middle of its right side, clear
--- of the border, and stay shown (Blizzard hides them when the mouse leaves the map; a post-hook on
--- that shows them again).
-local ZOOM_W = 17
+-- while the mouse is over the map. They go inside the frame in its bottom right corner (clear of the
+-- border, away from the map's pins, which crowd its middle), + over -, and stay shown (Blizzard hides
+-- them when the mouse leaves the map; a post-hook on that shows them again).
+local ZOOM_W, IN_H, OUT_H, ZOOM_GAP = 17, 17, 9, 2
 local function ShowZoom()
   local m = _G.Minimap
   if m and m.ZoomIn then m.ZoomIn:Show() end
@@ -182,9 +182,12 @@ end
 local function PlaceZoom()
   local m, f = _G.Minimap, ns.Border.frame
   if not (m and f) then return end
-  local x = ns.MAP / 2 - (ns.LINE - ns.INSET) - ns.PAD - ZOOM_W / 2   -- clear of the border's line
+  local edge = ns.MAP / 2 - (ns.LINE - ns.INSET) - ns.PAD              -- the corner, clear of the border's line
+  local x = edge - ZOOM_W / 2
+  local outY = -edge + OUT_H / 2
+  local inY = outY + OUT_H / 2 + ZOOM_GAP + IN_H / 2
   local level = f:GetFrameLevel() + 3
-  for key, y in pairs({ ZoomIn = 7, ZoomOut = -8, ZoomHitArea = 0 }) do
+  for key, y in pairs({ ZoomIn = inY, ZoomOut = outY, ZoomHitArea = (inY + outY) / 2 }) do
     local b = m[key]
     if b then
       b:ClearAllPoints()

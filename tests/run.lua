@@ -38,7 +38,7 @@ hooksecurefunc = function(t, name, fn) local orig = t[name]; rawset(t, name, fun
 GetCVar = function(n) return MOCK.cvars[n] end
 GetCursorPosition = function() return MOCK.cursor[1], MOCK.cursor[2] end
 GetBuildInfo = function() return "1.60.1", "71139", "", 16001 end
-C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "1.0.0" end }
+C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "1.0.1" end }
 SlashCmdList = {}
 format = string.format
 PRINTS = {}
@@ -231,10 +231,13 @@ test("coordinates: inside the frame at the map's bottom middle, clear of the bor
   assert(not back._shown, "no box without")
 end)
 
-test("zoom buttons: inside the frame at the middle of its right side, clear of the border, shown all the time", function()
+test("zoom buttons: inside the frame in its bottom right corner (+ over -), clear of the border, shown all the time", function()
   local p = Minimap.ZoomIn._points[1]
-  assert(p[1] == "CENTER" and p[2] == Minimap and p[4] == 129.5 - 0.5 - 4 - 8.5 and p[5] == 7, tostring(p[4]))
-  assert(Minimap.ZoomOut._points[1][4] == 116.5 and Minimap.ZoomOut._points[1][5] == -8)
+  local edge = 129.5 - 0.5 - 4                       -- the map's half, less what's under the border, less 4
+  assert(p[1] == "CENTER" and p[2] == Minimap and p[4] == edge - 8.5, tostring(p[4]))
+  local o = Minimap.ZoomOut._points[1]
+  assert(o[4] == edge - 8.5 and o[5] == -edge + 4.5, "- in the corner: " .. tostring(o[5]))
+  assert(p[5] == -edge + 4.5 + 4.5 + 2 + 8.5, "+ just above it: " .. tostring(p[5]))
   assert(Minimap.ZoomIn._level == 10, "over the frame (7)")
   assert(Minimap.ZoomIn._shown and Minimap.ZoomOut._shown, "shown")
   Minimap.ZoomIn:Hide(); Minimap.ZoomOut:Hide()

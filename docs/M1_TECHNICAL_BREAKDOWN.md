@@ -496,3 +496,8 @@ drawn border stays as the fallback.
 API 3: `SiobiMinimap.NewBorder(frame)` makes the same border on another addon's frame, with
 `:Layout(openTop, openBottom)`; Hereabouts uses it for the attached list (its top open), so the two
 match exactly. Joined below, our bottom corners and line hide and our sides run on.
+
+## 30. 1.0.1
+
+The zoom buttons moved from the middle of the right side (where the map's pins crowd them, hard to
+click) to the bottom right corner, clear of the border's line by 4: - in the corner, + 2 above it.
