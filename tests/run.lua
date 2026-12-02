@@ -38,7 +38,7 @@ hooksecurefunc = function(t, name, fn) local orig = t[name]; rawset(t, name, fun
 GetCVar = function(n) return MOCK.cvars[n] end
 GetCursorPosition = function() return MOCK.cursor[1], MOCK.cursor[2] end
 GetBuildInfo = function() return "1.60.1", "71139", "", 16001 end
-C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.10" end }
+C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.11" end }
 SlashCmdList = {}
 format = string.format
 PRINTS = {}
@@ -149,9 +149,9 @@ end)
 test("the frame: Hereabouts' border (nine pieces of Media/Border), 3.5 out from the map all round, square inside", function()
   local f = F()
   assert(#f.corners == 4 and f.corners[1]._tex:find("Media\\Border$") and f.corners[1]._w == 8)
-  assert(near(f.corners[1]._coords[2], 32 / 64) and near(f.corners[4]._coords[1], 1 - 32 / 64))
+  assert(near(f.corners[1]._coords[2], 16 / 64) and near(f.corners[4]._coords[1], 1 - 16 / 64))
   local top = f.edges.top
-  assert(near(top._coords[1], 0.5 - 0.5 / 64) and near(top._coords[4], 32 / 64) and top._h == 8, "the top: its middle column")
+  assert(near(top._coords[1], 0.5 - 0.5 / 64) and near(top._coords[4], 16 / 64) and top._h == 8, "the top: its middle column")
   assert(f._points[1][1] == "TOPLEFT" and f._points[1][4] == -3.5 and f._points[1][5] == 3.5)
   assert(f._points[2][1] == "BOTTOMRIGHT" and f._points[2][4] == 3.5 and f._points[2][5] == -3.5)
   assert(ns.OUTER == ns.MAP + 2 * ns.INSET and ns.INSET < ns.LINE, "265 across; the map's edge under the border")

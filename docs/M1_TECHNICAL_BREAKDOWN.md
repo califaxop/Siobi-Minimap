@@ -421,3 +421,12 @@ Forever's ring band, the corner pieces, the etched marks and the north triangle 
 - **The zone's plate** keeps its full 152 (there's room again). **The sun** stays 26 across,
   centred in the room between the add-on button and the border (5.5 each side), in line with the
   header's row.
+
+## 22. 0.1.11
+
+- **A stray line along the right side's inner edge.** The border's thin dark inner edge, drawn from
+  a texture at 4 texels per UI unit (about three times the screen's density), caught on one side
+  and not the other. The dark inner edge is gone (the bronze runs straight to the map), and the
+  border is drawn at 2 texels per unit, close to the screen's own.
+- **Curved corners, like Hereabouts':** radius 4 outside, 2 inside. The map's square corners sit
+  under the border there, so there's no gap.
