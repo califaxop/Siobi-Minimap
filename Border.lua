@@ -101,11 +101,14 @@ end
 local function JoinNine(n, on)
   local o = B.DIALOG.outset
   n.BottomLeftCorner:SetShown(not on); n.BottomRightCorner:SetShown(not on)
+  n.BottomEdge:SetShown(not on)
+  if B.bg then B.bg:SetShown(not on) end   -- (the list's background takes over below the map)
   n.LeftEdge:ClearAllPoints(); n.RightEdge:ClearAllPoints(); n.BottomEdge:ClearAllPoints()
   n.LeftEdge:SetPoint("TOPLEFT", n.TopLeftCorner, "BOTTOMLEFT")
   n.RightEdge:SetPoint("TOPRIGHT", n.TopRightCorner, "BOTTOMRIGHT")
   if on then
-    -- the sides run straight down (on into the list's), the bottom line spans between them: a divider
+    -- the sides run straight down (on into the list's); no bottom line: the map runs flush into the
+    -- list below (which starts right at the map's bottom edge)
     n.LeftEdge:SetPoint("BOTTOMLEFT", n, "BOTTOMLEFT")
     n.RightEdge:SetPoint("BOTTOMRIGHT", n, "BOTTOMRIGHT")
     n.BottomEdge:SetPoint("BOTTOMLEFT", n, "BOTTOMLEFT", o, 0)
@@ -122,8 +125,8 @@ function B.SetJoinedBelow(on)
   local f = B.frame
   if not f then return end
   on = on and true or false
-  -- joined: four studs in all (our top two, the list's bottom two): our bottom corners go, our sides
-  -- run straight down into the list's, and our bottom line spans between them as the divider
+  -- joined: four studs in all (our top two, the list's bottom two): our bottom corners and bottom
+  -- line go, our sides run straight down into the list's, and the map runs flush into the list
   if B.nine then JoinNine(B.nine, on); B.joined = on; return end
   local C = B.CORNER
   local c, e = f.corners, f.edges
@@ -144,7 +147,8 @@ SiobiMinimap = {
   -- the border: kind "dialog" (the Game Menu's: layout, outset, line) or "drawn" (file, k, e, corner, line)
   GetBorder = function()
     if B.kind == "dialog" then
-      return { kind = "dialog", layout = B.DIALOG.layout, outset = B.DIALOG.outset, line = B.DIALOG.line }
+      -- inset: how far the map's bottom edge sits above our frame's bottom (the list starts there)
+      return { kind = "dialog", layout = B.DIALOG.layout, outset = B.DIALOG.outset, line = B.DIALOG.line, inset = B.DIALOG.inset }
     end
     return { kind = "drawn", file = FILE, k = BOX / TEX, e = 0.5 / TEX, corner = B.CORNER, line = ns.LINE }
   end,

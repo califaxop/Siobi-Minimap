@@ -465,3 +465,9 @@ Joined below again shows four studs in all (your call, after seeing six): our bo
 our sides run straight down into the list's, and our bottom line spans between them as the divider;
 Hereabouts draws no top line or top corners. Hereabouts, while attached, moves with the minimap
 (it doesn't drag or nudge on its own in Edit Mode).
+
+## 27. 0.1.16
+
+Joined below, no line between the map and the list (your call: it didn't belong): our bottom line
+and the dark fill under the map hide too, and Hereabouts starts right at the map's bottom edge
+(`GetBorder().inset`, 7.5 above our frame's bottom), the sides running straight through.

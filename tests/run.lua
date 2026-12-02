@@ -38,7 +38,7 @@ hooksecurefunc = function(t, name, fn) local orig = t[name]; rawset(t, name, fun
 GetCVar = function(n) return MOCK.cvars[n] end
 GetCursorPosition = function() return MOCK.cursor[1], MOCK.cursor[2] end
 GetBuildInfo = function() return "1.60.1", "71139", "", 16001 end
-C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.15" end }
+C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.16" end }
 SlashCmdList = {}
 format = string.format
 PRINTS = {}
@@ -279,20 +279,21 @@ test("addons' minimap buttons go in Blizzard's add-on button by default; /smm bu
   assert(DBIcon.menu.a)
 end)
 
-test("for Hereabouts: SiobiMinimap (API 2): the frame, the border (the Game Menu's), and joined below four studs, a divider", function()
+test("for Hereabouts: SiobiMinimap (API 2): the frame, the border (the Game Menu's), and joined below four studs, flush", function()
   assert(SiobiMinimap and SiobiMinimap.API == 2 and SiobiMinimap.GetFrame() == F())
   local b = SiobiMinimap.GetBorder()
   assert(b.kind == "dialog" and b.layout == "Dialog" and b.outset == 12 and b.line == 8.5)
   assert(SiobiMinimap.Border.kind == "dialog", "refreshed once the frame was made")
   local n = ns.Border.nine
   SiobiMinimap.SetJoinedBelow(true)
-  -- four studs in all: our bottom corners go, the sides run down, the bottom line a divider between them
+  -- four studs in all: our bottom corners and bottom line go, the sides run down, the map flush into the list
   assert(not n.BottomLeftCorner._shown and not n.BottomRightCorner._shown and n.TopLeftCorner._shown)
+  assert(not n.BottomEdge._shown and not ns.Border.bg._shown, "no line, no fill under the map")
   assert(n.LeftEdge._points[2][1] == "BOTTOMLEFT" and n.LeftEdge._points[2][2] == n, "the left side runs to the bottom")
-  local be = n.BottomEdge._points
-  assert(be[1][2] == n and be[1][4] == 12 and be[2][4] == -12, "the bottom line between the sides: a divider")
+  assert(SiobiMinimap.GetBorder().inset == 7.5, "where the map's bottom edge is, for the list")
   SiobiMinimap.SetJoinedBelow(false)
-  assert(n.BottomLeftCorner._shown and n.LeftEdge._points[2][2] == n.BottomLeftCorner and n.BottomEdge._points[1][2] == n.BottomLeftCorner)
+  assert(n.BottomLeftCorner._shown and n.BottomEdge._shown and ns.Border.bg._shown)
+  assert(n.LeftEdge._points[2][2] == n.BottomLeftCorner and n.BottomEdge._points[1][2] == n.BottomLeftCorner)
 end)
 
 test("off: saved for the next /reload", function()
