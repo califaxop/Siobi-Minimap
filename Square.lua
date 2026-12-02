@@ -20,8 +20,9 @@ local function HideRound()
 end
 
 -- the day / night badge (Forever's DielFrame, 42 across): in line with the header's row, right of
--- the add-on button, centred on the row's middle, with the same gap to the button as to the border
--- (it never touches it), sized to that room (up to its own size). Forever sets its scale and place
+-- the add-on button, centred on the row's middle and in the room between the button and the
+-- border (the same gap each side; it never touches the border), 26 across (less if the room is
+-- smaller). Forever sets its scale and place
 -- when Edit Mode's size changes; ours goes back on after (the SetEditModeScale hook).
 Q.dielSize = 0
 local DIEL_SIZE, DIEL_GAP = 26, 3  -- the sun, across, and its gap to the add-on button and the border
@@ -32,9 +33,9 @@ local function PlaceDiel()
   local w = diel:GetWidth()
   if not w or w <= 0 then w = 42 end
   local room = (ns.OUTER - ns.LINE) - Q.rowEnd                    -- the row's end to the border
-  local d = math.max(16, math.min(w, room - 2 * DIEL_GAP))
+  local d = math.max(16, math.min(w, DIEL_SIZE, room - 2 * DIEL_GAP))
   local k = d / w                          -- its scale in the map's own units (its parent is the map's container)
-  local x = Q.rowEnd + DIEL_GAP + d / 2                           -- its middle, from the frame's left
+  local x = Q.rowEnd + room / 2                                   -- its middle, from the frame's left
   local y = ns.LINE + ns.PAD + Q.rowHeight / 2                    -- the row's middle, from the top
   diel:SetScale(k)
   diel:ClearAllPoints()

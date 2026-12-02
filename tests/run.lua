@@ -38,7 +38,7 @@ hooksecurefunc = function(t, name, fn) local orig = t[name]; rawset(t, name, fun
 GetCVar = function(n) return MOCK.cvars[n] end
 GetCursorPosition = function() return MOCK.cursor[1], MOCK.cursor[2] end
 GetBuildInfo = function() return "1.60.1", "71139", "", 16001 end
-C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.9" end }
+C_AddOns = { IsAddOnLoaded = function(n) return MOCK.loaded[n] or false end, GetAddOnMetadata = function() return "0.1.10" end }
 SlashCmdList = {}
 format = string.format
 PRINTS = {}
@@ -132,7 +132,7 @@ local F = function() return SiobiMinimapFrame end
 
 test("login: the real Minimap gets a square mask and its size; Forever's round frame is hidden", function()
   assert(Minimap._mask == MASK, tostring(Minimap._mask))
-  assert(Minimap._w == 249 and Minimap._h == 249)
+  assert(Minimap._w == 258 and Minimap._h == 258)
   assert(MinimapCluster.MinimapContainer._w == 265, "the container fits the frame: " .. MinimapCluster.MinimapContainer._w)
   assert(MinimapCompassTexture._alpha == 0 and MinimapCompassTextureUnderlay._alpha == 0)
   assert(GetMinimapShape() == "SQUARE")
@@ -146,14 +146,14 @@ test("Blizzard's UpdateMinimapConfig (load, rotate) puts the round mask back: ou
   assert(MinimapCluster.ZoneTextButton._level == 11, "the header back over the frame: " .. tostring(MinimapCluster.ZoneTextButton._level))
 end)
 
-test("the frame: Hereabouts' border thicker (nine pieces of Media/Border), 8 out from the map all round, square inside", function()
+test("the frame: Hereabouts' border (nine pieces of Media/Border), 3.5 out from the map all round, square inside", function()
   local f = F()
-  assert(#f.corners == 4 and f.corners[1]._tex:find("Media\\Border$") and f.corners[1]._w == 12)
-  assert(near(f.corners[1]._coords[2], 24 / 64) and near(f.corners[4]._coords[1], 1 - 24 / 64))
+  assert(#f.corners == 4 and f.corners[1]._tex:find("Media\\Border$") and f.corners[1]._w == 8)
+  assert(near(f.corners[1]._coords[2], 32 / 64) and near(f.corners[4]._coords[1], 1 - 32 / 64))
   local top = f.edges.top
-  assert(near(top._coords[1], 0.5 - 0.5 / 64) and near(top._coords[4], 24 / 64) and top._h == 12, "the top: its middle column")
-  assert(f._points[1][1] == "TOPLEFT" and f._points[1][4] == -8 and f._points[1][5] == 8)
-  assert(f._points[2][1] == "BOTTOMRIGHT" and f._points[2][4] == 8 and f._points[2][5] == -8)
+  assert(near(top._coords[1], 0.5 - 0.5 / 64) and near(top._coords[4], 32 / 64) and top._h == 8, "the top: its middle column")
+  assert(f._points[1][1] == "TOPLEFT" and f._points[1][4] == -3.5 and f._points[1][5] == 3.5)
+  assert(f._points[2][1] == "BOTTOMRIGHT" and f._points[2][4] == 3.5 and f._points[2][5] == -3.5)
   assert(ns.OUTER == ns.MAP + 2 * ns.INSET and ns.INSET < ns.LINE, "265 across; the map's edge under the border")
   assert(ns.Border.bg._level == 1, "the background below the map")
   assert(f.north == nil and f.marks == nil, "no triangle, no ring art")
@@ -163,14 +163,14 @@ test("the header's buttons sit inside the frame at its top left, clear of the bo
   local z = MinimapCluster.ZoneTextButton
   local p = z._points[1]
   -- the tracking button (17, its button 23) hangs off the plate's left: its left edge 10 in
-  assert(p[1] == "TOPLEFT" and p[2] == F() and p[4] == 9 + 4 + 8.5 + 11.5 and p[5] == -13, p[4] .. " " .. p[5])
+  assert(p[1] == "TOPLEFT" and p[2] == F() and p[4] == 4.5 + 4 + 8.5 + 11.5 and p[5] == -8.5, p[4] .. " " .. p[5])
   assert(#z._points == 1)
   local a = AddonCompartmentFrame._points
   assert(#a == 1 and a[1][1] == "LEFT" and a[1][2] == GameTimeFrame and a[1][3] == "RIGHT", "the add-on button, right of the calendar")
   assert(GameTimeFrame._level == 11 and AddonCompartmentFrame._level == 11 and MinimapCluster.Tracking._level == 11)
-  -- the plate narrows by 4 (to 148) to leave the sun its room; the row ends at 224
-  assert(ns.Square.plate == 148 and z._w == 148, tostring(ns.Square.plate))
-  assert(ns.Square.rowEnd == 33 + 148 - 4 + 23 + 1 + 23, tostring(ns.Square.rowEnd))
+  -- the plate keeps its 152 (the sun has room); the row ends at 223.5
+  assert(ns.Square.plate == 152 and z._w == 152, tostring(ns.Square.plate))
+  assert(ns.Square.rowEnd == 28.5 + 152 - 4 + 23 + 1 + 23, tostring(ns.Square.rowEnd))
   MinimapCluster:SetHeaderUnderneath(true)   -- Blizzard re-places them; ours again
   assert(#z._points == 1 and z._points[1][1] == "TOPLEFT" and AddonCompartmentFrame._points[1][2] == GameTimeFrame)
   MinimapCluster:SetHeaderUnderneath(false)
@@ -180,15 +180,15 @@ test("the day / night badge: in line with the header's row, right of the add-on 
   local d = MinimapCluster.DielFrame
   d._w = 42
   MinimapCluster:SetEditModeScale(1)
-  -- the room: the row's end (224) to the border (265 - 9) = 32; less 3 each side = 26
+  -- the room: the row's end (223.5) to the border (265 - 4.5) = 37; the sun 26, centred in it
   assert(ns.Square.dielSize == 26, tostring(ns.Square.dielSize))
   local k = 26 / 42
   assert(near(d._scale, k))
   local p = d._points[1]
   assert(#d._points == 1 and p[1] == "CENTER" and p[2] == F() and p[3] == "TOPLEFT")
-  assert(near(p[4] * k, 240) and near(p[5] * k, -24.5), (p[4] * k) .. " " .. (p[5] * k))
-  -- clear of the border: top 24.5 - 13 = 11.5 (border to 9), right 240 + 13 = 253 (border from 256)
-  assert(24.5 - 13 > 9 and 240 + 13 < 265 - 9)
+  assert(near(p[4] * k, 242) and near(p[5] * k, -20), (p[4] * k) .. " " .. (p[5] * k))
+  -- clear of the border: top 20 - 13 = 7 (border to 4.5), right 242 + 13 = 255 (border from 260.5); 5.5 to the add-on button
+  assert(20 - 13 > 4.5 and 242 + 13 < 265 - 4.5 and 242 - 13 - 223.5 == 5.5)
   d._scale = 2; MinimapCluster:SetEditModeScale(0.5)   -- Forever re-scales it: ours goes back on
   assert(near(d._scale, k))
   MinimapCluster:SetEditModeScale(1)
@@ -221,8 +221,8 @@ end)
 
 test("zoom buttons: inside the frame at the middle of its right side, clear of the border, shown all the time", function()
   local p = Minimap.ZoomIn._points[1]
-  assert(p[1] == "CENTER" and p[2] == Minimap and p[4] == 124.5 - 1 - 4 - 8.5 and p[5] == 7, tostring(p[4]))
-  assert(Minimap.ZoomOut._points[1][4] == 111 and Minimap.ZoomOut._points[1][5] == -8)
+  assert(p[1] == "CENTER" and p[2] == Minimap and p[4] == 129 - 1 - 4 - 8.5 and p[5] == 7, tostring(p[4]))
+  assert(Minimap.ZoomOut._points[1][4] == 115.5 and Minimap.ZoomOut._points[1][5] == -8)
   assert(Minimap.ZoomIn._level == 10, "over the frame (7)")
   assert(Minimap.ZoomIn._shown and Minimap.ZoomOut._shown, "shown")
   Minimap.ZoomIn:Hide(); Minimap.ZoomOut:Hide()
@@ -253,7 +253,7 @@ test("/smm probe reports without an error; rect and square switch the map's heig
   assert(text:find("SQUARE", 1, true) and text:find("Edit Mode box (the cluster): 265 x 265", 1, true), text)
   assert(text:find("header inside top left: true", 1, true), text)
   SlashCmdList.SIOBIMINIMAP("probe rect"); assert(Minimap._h == 170)
-  SlashCmdList.SIOBIMINIMAP("probe square"); assert(Minimap._h == 249)
+  SlashCmdList.SIOBIMINIMAP("probe square"); assert(Minimap._h == 258)
   assert(next(ns.errors) == nil, "no errors caught")
 end)
 

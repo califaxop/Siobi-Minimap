@@ -412,3 +412,12 @@ Forever's ring band, the corner pieces, the etched marks and the north triangle 
   Hereabouts' darker bronze tones: a dark outline, bronze from (156, 112, 62) toward the outside to
   (90, 59, 28) toward the inside, a dark inner edge. Corners 12; the map is 249 and reaches 8 under
   the border (still 265 across). The zone's plate narrows by 4 (to 148) to keep the sun's room.
+
+## 21. 0.1.10
+
+- **Half as thick:** 4.5 across (was 9), the same colours, drawn at 4 texels per UI unit so the
+  thin lines stay crisp; outside corners rounded 1.5; corners 8. The map is 258 and reaches 3.5
+  under the border (still 265 across).
+- **The zone's plate** keeps its full 152 (there's room again). **The sun** stays 26 across,
+  centred in the room between the add-on button and the border (5.5 each side), in line with the
+  header's row.

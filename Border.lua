@@ -1,7 +1,7 @@
 -- The square frame: a thicker version of Hereabouts' bronze list border (so the two sit flush
--- together): Media/Border.tga (art-source/border.py), drawn at 2 texels per UI unit so it
+-- together): Media/Border.tga (art-source/border.py), drawn at 4 texels per UI unit so it
 -- stays smooth (0.1.4 / 0.1.5 stretched the game's 16-pixel tooltip border, which blurred). Drawn as
--- nine pieces: four 12-unit corners and the four edges stretched from the middle of each side. Its
+-- nine pieces: four 8-unit corners and the four edges stretched from the middle of each side. Its
 -- inside corners are square, so the map (square, reaching under the border's inner edge) fills it
 -- with no gaps; a dark background just under the map shows only if something's off.
 local _, ns = ...
@@ -9,8 +9,8 @@ local B = {}
 ns.Border = B
 
 local FILE = "Interface\\AddOns\\SiobiMinimap\\Media\\Border"
-local TEX, BOX = 64, 24            -- the file, texels; a corner's box, texels (12 UI units)
-B.CORNER = BOX / 2                 -- UI units
+local TEX, BOX = 64, 32            -- the file, texels; a corner's box, texels (8 UI units at 4 per unit)
+B.CORNER = BOX / 4                 -- UI units
 B.BRONZE = { 0.86, 0.66, 0.36 }    -- Hereabouts' border tint (the coordinates' box uses it)
 
 local function Piece(f, l, r, t, b)
