@@ -328,5 +328,23 @@ test("quest area rings at a round edge: size 0 and hidden (quest, task, archaeol
   for name in pairs(set) do rawset(Minimap, name, nil) end
 end)
 
+test("the group finder's eye: bottom left corner when in its default spot, left alone when moved", function()
+  local b = CreateFrame("Button", "QueueStatusButton")
+  local default = true
+  rawset(b, "IsInDefaultPosition", function() return default end)
+  rawset(b, "GetEffectiveScale", function() return 0.5 end)   -- (its own scale: the map's is 1 in the stand-in)
+  ns.Square.PlaceQueue()
+  local p = b._points[1]
+  assert(p and p[1] == "BOTTOMLEFT" and p[2] == Minimap and p[3] == "BOTTOMLEFT", "anchored in the map's bottom left")
+  local inset = (ns.LINE - ns.INSET) + ns.PAD
+  assert(math.abs(p[4] - inset * 2) < 1e-9 and math.abs(p[5] - inset * 2) < 1e-9, "clear of the border, in its own scale: " .. tostring(p[4]))
+  assert(ns.Square.queue == "bottom left corner")
+  default = false
+  b._points = {}
+  ns.Square.PlaceQueue()
+  assert(#b._points == 0 and ns.Square.queue:find("Edit Mode"), "moved in Edit Mode: not touched")
+  _G.QueueStatusButton = nil
+end)
+
 io.write(string.format("\n%d passed, %d failed\n", passed, failed))
 os.exit(failed == 0 and 0 or 1)

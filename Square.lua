@@ -214,6 +214,28 @@ local function PlaceZoom()
   Q.zoom = true
 end
 
+-- The group finder's eye (QueueStatusButton, shown while you're queued or listed): Forever puts it
+-- by the minimap's centre (-68, -68 in Edit Mode's default layout, Camelot's
+-- EditModePresetLayoutConstants), on the round map's rim, which on the square map is well inside it.
+-- In its default spot it goes in the map's bottom left corner, clear of the border's line like the
+-- zoom buttons in the other corner. Moved in Edit Mode, it stays where you put it. Placed again after
+-- Blizzard places it (its UpdateDefaultAnchor: Edit Mode layouts, the minimap's scale) (1.0.3).
+Q.queue = "not seen"
+local function PlaceQueue()
+  local b, m = _G.QueueStatusButton, _G.Minimap
+  if not (b and m and b.SetPoint) then Q.queue = "no QueueStatusButton" return end
+  if type(b.IsInDefaultPosition) == "function" and not b:IsInDefaultPosition() then
+    Q.queue = "moved in Edit Mode: left there"
+    return
+  end
+  local inset = (ns.LINE - ns.INSET) + ns.PAD                  -- map units, from the map's edge
+  local k = m:GetEffectiveScale() / b:GetEffectiveScale()      -- (the eye's parent is UIParent, with its own scale)
+  b:ClearAllPoints()
+  b:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", inset * k, inset * k)
+  Q.queue = "bottom left corner"
+end
+Q.PlaceQueue = PlaceQueue
+
 -- Minimap buttons from other addons (LibDBIcon-1.0, used by most): it places each one round the
 -- map's edge by asking GetMinimapShape(), but only when the button is made or moved. Buttons made
 -- before we said "SQUARE" sat on a circle inside the map; they're placed again, by LibDBIcon itself.
@@ -280,6 +302,7 @@ function Q.Apply()
   PlaceDiel()
   PlaceCoords()
   PlaceZoom()
+  ns.Try("queue", PlaceQueue)
   SquareHybrid()
   Q.applied = true
 end
@@ -319,6 +342,10 @@ function Q.Start()
   end
   if MinimapCluster.SetEditModeScale then
     hooksecurefunc(MinimapCluster, "SetEditModeScale", function() ns.Try("square", Q.Apply) end)
+  end
+  local qb = _G.QueueStatusButton
+  if qb and type(qb.UpdateDefaultAnchor) == "function" then
+    hooksecurefunc(qb, "UpdateDefaultAnchor", function() ns.Try("queue", PlaceQueue) end)
   end
   m:HookScript("OnMouseUp", function(self) ns.Try("ping", CornerPing, self) end)
   if m.OnLeave then hooksecurefunc(m, "OnLeave", function() ns.Try("zoom", ShowZoom) end) end

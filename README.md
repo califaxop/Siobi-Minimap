@@ -12,6 +12,7 @@ With Hereabouts installed, its list attaches under the minimap as one frame (Her
 Tracker, "Attach under Siobi Minimap"), with a Hereabouts button that folds the list into a slim bar.
 
 ## Recent changes
+- **1.0.3:** The group finder's eye (shown while you're queued or your group is listed) now sits in the minimap's bottom left corner instead of inside the map. Moved in Edit Mode, it stays where you put it.
 - **1.0.2:** Fixed a faint circle showing round you inside quest areas on the minimap (the ring the game draws where a quest area meets the edge of a round minimap). The quest areas' own outline and fill still show.
 - **1.0.1:** The zoom buttons (+ and -) now sit in the minimap's bottom right corner, away from the map's pins, so they're easy to click.
 - **1.0.0:** First release. Forever's own minimap, made square, in the player frame's bronze border. The zone, clock, calendar, tracking and add-on buttons sit inside the frame at its top left, with the day / night badge beside them; the coordinates and zoom buttons sit inside too. Other addons' minimap buttons are gathered into Blizzard's add-on button. Hereabouts attaches under it as one frame.
