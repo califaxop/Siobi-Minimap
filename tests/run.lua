@@ -98,6 +98,7 @@ function DBIcon:RemoveButtonFromCompartment(n) self.menu[n] = nil end
 function DBIcon:Hide(n) self.hidden[n] = true end
 function DBIcon.RegisterCallback(owner, event, fn) DBIcon.cb = fn end
 AddonCompartmentFrame = obj("AddonCompartmentFrame")
+AddonCompartmentFrame.StateTexture, AddonCompartmentFrame.AddTexture = obj("ACState"), obj("ACAdd")
 GameTimeFrame = obj("GameTimeFrame")
 BackdropTemplateMixin = {}
 MOCK.methods.SetBackdrop = function(s, b) s._backdrop = b end
@@ -183,11 +184,13 @@ test("the header's buttons sit inside the frame at its top left, clear of the bo
   assert(p[1] == "TOPLEFT" and p[2] == F() and p[4] == 3.5 + 4 + 8.5 + 11.5 and p[5] == -7.5, p[4] .. " " .. p[5])
   assert(#z._points == 1)
   local a = AddonCompartmentFrame._points
-  assert(#a == 1 and a[1][1] == "LEFT" and a[1][2] == GameTimeFrame and a[1][3] == "RIGHT", "the add-on button, right of the calendar")
+  -- its art's box 1 clear of the calendar's (whose art ends 0.5 in): its middle 0.5 + 9.25 right of it
+  assert(#a == 1 and a[1][1] == "CENTER" and a[1][2] == GameTimeFrame and a[1][3] == "RIGHT" and near(a[1][4], 0.5 + 37 / 46 * 23 / 2), "the add-on button, right of the calendar")
+  assert(AddonCompartmentFrame.StateTexture._points[1][1] == "CENTER", "its art centred in it")
   assert(GameTimeFrame._level == 11 and AddonCompartmentFrame._level == 11 and MinimapCluster.Tracking._level == 11)
-  -- the plate keeps its 152 (the sun has room); the row ends at 222.5
+  -- the plate keeps its 152 (the sun has room); the row ends at 219.75 (the add-on button's right)
   assert(ns.Square.plate == 152 and z._w == 152, tostring(ns.Square.plate))
-  assert(ns.Square.rowEnd == 27.5 + 152 - 4 + 23 + 1 + 23, tostring(ns.Square.rowEnd))
+  assert(near(ns.Square.rowEnd, 27.5 + 152 - 4 + 23 + (0.5 + 37 / 46 * 23 / 2 + 23 / 2)), tostring(ns.Square.rowEnd))
   MinimapCluster:SetHeaderUnderneath(true)   -- Blizzard re-places them; ours again
   assert(#z._points == 1 and z._points[1][1] == "TOPLEFT" and AddonCompartmentFrame._points[1][2] == GameTimeFrame)
   MinimapCluster:SetHeaderUnderneath(false)
@@ -197,7 +200,7 @@ test("the day / night badge: in line with the header's row, right of the add-on 
   local d = MinimapCluster.DielFrame
   d._w = 42
   MinimapCluster:SetEditModeScale(1)
-  -- the room: the row's end (222.5) to the border (265 - 3.5) = 39; the sun 26, centred in it
+  -- the room: the row's end (219.75) to the border (265 - 3.5) = 41.75; the sun 26, 6.5 in from the border
   assert(ns.Square.dielSize == 26, tostring(ns.Square.dielSize))
   local k = 26 / 42
   assert(near(d._scale, k))
@@ -205,7 +208,7 @@ test("the day / night badge: in line with the header's row, right of the add-on 
   assert(#d._points == 1 and p[1] == "CENTER" and p[2] == F() and p[3] == "TOPLEFT")
   assert(near(p[4] * k, 242) and near(p[5] * k, -19), (p[4] * k) .. " " .. (p[5] * k))
   -- clear of the border: top 19 - 13 = 6 (border to 3.5), right 242 + 13 = 255 (border from 261.5); 6.5 to the add-on button
-  assert(19 - 13 > 3.5 and 242 + 13 < 265 - 3.5 and 242 - 13 - 222.5 == 6.5)
+  assert(19 - 13 > 3.5 and 242 + 13 == 265 - 3.5 - 6.5 and 242 - 13 - 219.75 > 6)
   d._scale = 2; MinimapCluster:SetEditModeScale(0.5)   -- Forever re-scales it: ours goes back on
   assert(near(d._scale, k))
   MinimapCluster:SetEditModeScale(1)
@@ -363,7 +366,7 @@ test("the add-on button: its box as big on screen as the tracking button's (its 
   MinimapCluster:UpdateMinimapConfig()   -- again: it doesn't grow each time
   assert(near(ac._scale, first) and near(box(), 23 * 43 / 46) and near(ns.Square.compartmentScale, first))
   -- the row ends after it at its size on screen
-  assert(ns.Square.rowEnd > 27.5 + ns.Square.plate - 4 + 23 + 1 + 23, tostring(ns.Square.rowEnd))
+  assert(ns.Square.rowEnd > 27.5 + ns.Square.plate - 4 + 23 + 0.5 + 37 / 46 * 23 / 2 + 23 / 2, tostring(ns.Square.rowEnd))
   ac.GetEffectiveScale = nil; ac._w, ac._h, ac._scale, tb._h = 0, 0, 1, 0
   MinimapCluster:UpdateMinimapConfig()
 end)
@@ -375,12 +378,13 @@ test("for Hereabouts (API 4): its bar names the zone: the zone's text goes, the 
   assert(SiobiMinimap.API == 4 and Q.zoneShown and MinimapZoneText._alpha == 1)
   assert(#TimeManagerClockButton._points == 0, "Blizzard's clock left alone while we name the zone")
   SiobiMinimap.SetZoneShown(false)
-  assert(MinimapZoneText._alpha == 0 and Q.plate == 48 and z._w == 48 and z.StateTexture._w == 48)
+  -- no clock font to measure here: 34
+  assert(MinimapZoneText._alpha == 0 and Q.plate == 34 and z._w == 34 and z.StateTexture._w == 34)
   local c = TimeManagerClockButton._points
-  assert(#c == 1 and c[1][1] == "TOP" and c[1][2] == z and c[1][4] == -3, "the clock centred on the plate")
+  assert(#c == 1 and c[1][1] == "CENTER" and c[1][2] == z and c[1][4] == -3 and c[1][5] == -1, "the clock's text on the plate's middle")
   -- tracking, the calendar and the add-on button keep their places on the shorter row
   assert(AddonCompartmentFrame._points[1][2] == GameTimeFrame and GameTimeFrame._level == 11 and MinimapCluster.Tracking._level == 11)
-  assert(Q.rowEnd == 27.5 + 48 - 4 + 23 + 1 + 23, tostring(Q.rowEnd))
+  assert(near(Q.rowEnd, 27.5 + 34 - 4 + 23 + 0.5 + 37 / 46 * 23 / 2 + 23 / 2), tostring(Q.rowEnd))
   -- the sun: 30, 6.5 in from the border, its top clear of the band
   assert(Q.dielSize == 30, tostring(Q.dielSize))
   local k = 30 / 42
@@ -389,10 +393,17 @@ test("for Hereabouts (API 4): its bar names the zone: the zone's text goes, the 
   assert(19 - 15 > 3.5)
   -- a hover: Blizzard puts the art back at 152; ours after it
   z:OnButtonStateChanged()
-  assert(z.StateTexture._w == 48 and z.AddTexture._w == 48)
+  assert(z.StateTexture._w == 34 and z.AddTexture._w == 34)
   -- Blizzard's UpdateMinimapConfig and Edit Mode: still without the zone
   MinimapCluster:UpdateMinimapConfig()
-  assert(MinimapZoneText._alpha == 0 and Q.plate == 48 and Q.dielSize == 30)
+  assert(MinimapZoneText._alpha == 0 and Q.plate == 34 and Q.dielSize == 30)
+  -- the clock's font measured: "00:00" 26.3 across: 27 + 5 each side
+  TimeManagerClockTicker = obj("TimeManagerClockTicker")
+  TimeManagerClockTicker.GetFont = function() return "Fonts\\ARIALN.TTF", 12, "" end
+  MOCK.methods.GetStringWidth = function(s) return s._text == "00:00" and 26.3 or nil end
+  MinimapCluster:UpdateMinimapConfig()
+  assert(Q.plate == 37 and z._w == 37, tostring(Q.plate))
+  MOCK.methods.GetStringWidth = nil; TimeManagerClockTicker = nil
   -- back: the zone, Blizzard's clock spot, the sun 26
   SiobiMinimap.SetZoneShown(true)
   c = TimeManagerClockButton._points

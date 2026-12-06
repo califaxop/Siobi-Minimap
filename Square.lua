@@ -86,15 +86,18 @@ Q.rowEnd = 0                     -- where the row ends, from the frame's left
 -- the add-on button's box fills 36 of its art's 44 rows; the tracking button's 43 of 46 (Forever's
 -- 2x art, file 8026708: ui-hud-minimap-addon-indicator, ui-hud-minimap-tracking-button)
 local COMPARTMENT_ART = (43 / 46) / (36 / 44)
+-- (test 4) placed by its art, centred in it: its box 18.5 across (37 of 46 columns of 23), 1 clear
+-- of the calendar's box (whose art ends 0.5 inside its frame)
+local COMPARTMENT_HALF, COMPARTMENT_GAP, CAL_MARGIN = 37 / 46 * 23 / 2, 1, 0.5
 local CAL_OVERLAP = 4            -- the calendar overlaps the plate's right by 4 (Forever's anchor)
 local PLATE, ZONE_TEXT = 152, 110  -- the zone's plate and its text, as Blizzard makes them
 -- (1.1.0) Hereabouts attached below, its bar naming the zone (SiobiMinimap.SetZoneShown): the zone's
--- text goes and the plate shrinks to a small box round the clock, centred (48: "12:59" with a
--- little room each side; 1.1.0 test 1's 92 left the clock in a wide empty box). Tracking, the clock,
--- the calendar and the add-on button all stay.
+-- text goes and the plate shrinks to a snug box round the clock (Q.ClockPlate), its text on the
+-- plate's middle. Tracking, the clock, the calendar and the add-on button all stay.
 Q.zoneShown = true
-local PLATE_CLOCK = 48
-local CLOCK_X = -3               -- the clock's text sits 3 right of its button's middle (Blizzard's)
+local PLATE_CLOCK = 34           -- (if the clock's font can't be measured)
+local CLOCK_PAD = 5              -- (test 4) the plate: the widest time ("00:00") plus this each side
+local CLOCK_X, CLOCK_Y = -3, -1  -- the clock's text sits 3 right and 1 up of its button's middle (Blizzard's)
 local function Outer() return ns.OUTER end
 
 local function PlaceContainer(container)
@@ -121,6 +124,21 @@ function Q.SetZoneShown(on)
   if on == Q.zoneShown then return end
   Q.zoneShown = on
   if Q.applied then Q.PlaceHeader(); PlaceDiel() end
+end
+
+-- (test 4) the clock-only plate: snug round the clock's widest time, measured in its own font
+function Q.ClockPlate()
+  local ticker, f = _G.TimeManagerClockTicker, ns.Border.frame
+  if not (ticker and ticker.GetFont and f) then return PLATE_CLOCK end
+  local path, size, flags = ticker:GetFont()
+  if not (path and size) then return PLATE_CLOCK end
+  Q.measure = Q.measure or f:CreateFontString(nil, "OVERLAY")
+  Q.measure:SetAlpha(0)
+  Q.measure:SetFont(path, size, flags or "")
+  Q.measure:SetText("00:00")
+  local w = Q.measure:GetStringWidth()
+  if not (w and w > 0) then return PLATE_CLOCK end
+  return math.ceil(w) + 2 * CLOCK_PAD
 end
 
 function Q.PlaceHeader()
@@ -152,19 +170,21 @@ function Q.PlaceHeader()
       Q.compartmentScale = ac:GetScale()
     end
   end
-  local function Across(fr, def)   -- its width in the frame's units (its own scale counted)
-    local w = W(fr, def)
-    local fs, es = f.GetEffectiveScale and f:GetEffectiveScale(), fr and fr.GetEffectiveScale and fr:GetEffectiveScale()
-    if fs and es and fs > 0 then w = w * es / fs end
-    return w
+  -- the add-on button's middle right of the calendar (in its own units), and its right end
+  local r = 1
+  if ac and cal and ac.GetEffectiveScale and cal.GetEffectiveScale then
+    local ae, ce = ac:GetEffectiveScale(), cal:GetEffectiveScale()
+    if ae and ce and ce > 0 then r = ae / ce end
   end
-  local tail = -CAL_OVERLAP + W(cal, 23) + 1 + Across(ac, 23)
+  local acX = (COMPARTMENT_GAP - CAL_MARGIN) / r + COMPARTMENT_HALF
+  local acRight = ac and (acX + W(ac, 23) / 2) * r or 0
+  local tail = -CAL_OVERLAP + W(cal, 23) + acRight
   local plate
   if Q.zoneShown then
     local over = (left + PLATE + tail + 2 * DIEL_GAP + DIEL_SIZE) - (ns.OUTER - ns.LINE)
     plate = PLATE - math.max(0, math.min(30, over))
   else
-    plate = PLATE_CLOCK
+    plate = Q.ClockPlate()
   end
   Q.plate = plate
   z:SetWidth(plate)
@@ -180,7 +200,7 @@ function Q.PlaceHeader()
       clock:SetPoint("TOPRIGHT", z, "TOPRIGHT", -4, 0)   -- (Blizzard_TimeManager.xml's anchor)
       Q.clockMoved = nil
     else
-      clock:SetPoint("TOP", z, "TOP", CLOCK_X, 0)
+      clock:SetPoint("CENTER", z, "CENTER", CLOCK_X, CLOCK_Y)   -- (its text on the plate's middle)
       Q.clockMoved = true
     end
   end
@@ -192,8 +212,13 @@ function Q.PlaceHeader()
   Raise(_G.TimeManagerClockButton, level + 1)
   -- the add-on button: Blizzard hangs it under the calendar; it joins the row, right of the calendar
   if ac and cal then
+    -- (test 4) its art centred in it, the button placed by its art's box: 1 clear of the calendar
+    for _, key in ipairs({ "StateTexture", "AddTexture" }) do
+      local tx = ac[key]
+      if type(tx) == "table" and tx.ClearAllPoints then tx:ClearAllPoints(); tx:SetPoint("CENTER") end
+    end
     ac:ClearAllPoints()
-    ac:SetPoint("LEFT", cal, "RIGHT", 1, 0)
+    ac:SetPoint("CENTER", cal, "RIGHT", acX, 0)
     Raise(ac, level)
     Q.compartment = true
   end
