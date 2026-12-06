@@ -351,6 +351,23 @@ test("the group finder's eye: bottom left corner when in its default spot, left 
   _G.QueueStatusButton = nil
 end)
 
+test("the add-on button: its box as big on screen as the tracking button's (its scale from both frames, measured, and both arts)", function()
+  local ac, tb = AddonCompartmentFrame, MinimapCluster.Tracking.Button
+  ac._w, ac._h, tb._h = 23, 22, 23
+  ac.GetEffectiveScale = function(s) return 0.85 * s._scale end   -- drawn smaller, as in game
+  MinimapCluster:UpdateMinimapConfig()
+  -- its box (36 of 44 rows of its art) as tall as the tracking button's (43 of 46)
+  local box = function() return ac._scale * 0.85 * 22 * 36 / 44 end
+  assert(near(box(), 23 * 43 / 46), tostring(ac._scale))
+  local first = ac._scale
+  MinimapCluster:UpdateMinimapConfig()   -- again: it doesn't grow each time
+  assert(near(ac._scale, first) and near(box(), 23 * 43 / 46) and near(ns.Square.compartmentScale, first))
+  -- the row ends after it at its size on screen
+  assert(ns.Square.rowEnd > 27.5 + ns.Square.plate - 4 + 23 + 1 + 23, tostring(ns.Square.rowEnd))
+  ac.GetEffectiveScale = nil; ac._w, ac._h, ac._scale, tb._h = 0, 0, 1, 0
+  MinimapCluster:UpdateMinimapConfig()
+end)
+
 test("for Hereabouts (API 4): its bar names the zone: the zone's text goes, the plate holds the clock, centred; the sun 30 at the row's end", function()
   local z, Q = MinimapCluster.ZoneTextButton, ns.Square
   local d = MinimapCluster.DielFrame

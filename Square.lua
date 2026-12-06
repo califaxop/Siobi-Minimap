@@ -83,6 +83,9 @@ end
 Q.headerUnderneath = false
 Q.rowHeight = 23                 -- the zone's plate (152 x 23): the row's height
 Q.rowEnd = 0                     -- where the row ends, from the frame's left
+-- the add-on button's box fills 36 of its art's 44 rows; the tracking button's 43 of 46 (Forever's
+-- 2x art, file 8026708: ui-hud-minimap-addon-indicator, ui-hud-minimap-tracking-button)
+local COMPARTMENT_ART = (43 / 46) / (36 / 44)
 local CAL_OVERLAP = 4            -- the calendar overlaps the plate's right by 4 (Forever's anchor)
 local PLATE, ZONE_TEXT = 152, 110  -- the zone's plate and its text, as Blizzard makes them
 -- (1.1.0) Hereabouts attached below, its bar naming the zone (SiobiMinimap.SetZoneShown): the zone's
@@ -138,7 +141,24 @@ function Q.PlaceHeader()
   -- margins, so it narrows cleanly); its text narrows with it, clear of the clock
   local function W(fr, def) local x = type(fr) == "table" and fr.GetWidth and fr:GetWidth(); return (x and x > 0) and x or def end
   local cal, ac = _G.GameTimeFrame, _G.AddonCompartmentFrame
-  local tail = -CAL_OVERLAP + W(cal, 23) + 1 + W(ac, 23)
+  -- (1.1.0) the add-on button's box as big on screen as the tracking button's: its frame measured
+  -- live against the tracking button's, times ART (its art fills less of its frame)
+  Q.compartmentScale = nil
+  if ac and tb and ac.SetScale then
+    local want = (tb:GetHeight() or 0) * (tb:GetEffectiveScale() or 1)
+    local have = (ac:GetHeight() or 0) * (ac:GetEffectiveScale() or 1)
+    if want > 0 and have > 0 then
+      ac:SetScale((ac:GetScale() or 1) * want / have * COMPARTMENT_ART)
+      Q.compartmentScale = ac:GetScale()
+    end
+  end
+  local function Across(fr, def)   -- its width in the frame's units (its own scale counted)
+    local w = W(fr, def)
+    local fs, es = f.GetEffectiveScale and f:GetEffectiveScale(), fr and fr.GetEffectiveScale and fr:GetEffectiveScale()
+    if fs and es and fs > 0 then w = w * es / fs end
+    return w
+  end
+  local tail = -CAL_OVERLAP + W(cal, 23) + 1 + Across(ac, 23)
   local plate
   if Q.zoneShown then
     local over = (left + PLATE + tail + 2 * DIEL_GAP + DIEL_SIZE) - (ns.OUTER - ns.LINE)
