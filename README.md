@@ -12,6 +12,7 @@ With Hereabouts installed, its list attaches under the minimap as one frame (Her
 Tracker, "Attach under Siobi Minimap"), with a Hereabouts button that folds the list into a slim bar.
 
 ## Recent changes
+- **1.1.0:** With Hereabouts attached below, its bar names the zone, so the minimap's header drops the zone's name: the tracking button, clock, calendar and add-on button stay, the plate shrinks to hold the clock, and the day / night badge is a little larger. The header's plate no longer springs back to full width when you hover it.
 - **1.0.3:** The group finder's eye (shown while you're queued or your group is listed) now sits in the minimap's bottom left corner instead of inside the map. Moved in Edit Mode, it stays where you put it.
 - **1.0.2:** Fixed a faint circle showing round you inside quest areas on the minimap (the ring the game draws where a quest area meets the edge of a round minimap). The quest areas' own outline and fill still show.
 - **1.0.1:** The zoom buttons (+ and -) now sit in the minimap's bottom right corner, away from the map's pins, so they're easy to click.

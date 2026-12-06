@@ -41,6 +41,10 @@ end
 -- when Edit Mode's size changes; ours goes back on after (the SetEditModeScale hook).
 Q.dielSize = 0
 local DIEL_SIZE, DIEL_GAP = 26, 3  -- the sun, across, and its gap to the add-on button and the border
+-- (1.1.0) with the zone named by Hereabouts (Q.zoneShown false) the row is shorter: the sun 30
+-- across (its top 0.5 clear of the border's band at the row's middle)
+local DIEL_BIG = 30
+local DIEL_EDGE = 6.5               -- the sun's right edge to the border, at most
 local function PlaceDiel()
   local diel = MinimapCluster and MinimapCluster.DielFrame
   local f = ns.Border.frame
@@ -48,9 +52,11 @@ local function PlaceDiel()
   local w = diel:GetWidth()
   if not w or w <= 0 then w = 42 end
   local room = (ns.OUTER - ns.LINE) - Q.rowEnd                    -- the row's end to the border
-  local d = math.max(16, math.min(w, DIEL_SIZE, room - 2 * DIEL_GAP))
+  local d = math.max(16, math.min(w, Q.zoneShown and DIEL_SIZE or DIEL_BIG, room - 2 * DIEL_GAP))
   local k = d / w                          -- its scale in the map's own units (its parent is the map's container)
-  local x = Q.rowEnd + room / 2                                   -- its middle, from the frame's left
+  -- its middle, from the frame's left: centred in the room, at most 6.5 in from the border (1.1.0: a
+  -- shorter row leaves the sun at the row's right end, not floating in the middle)
+  local x = (ns.OUTER - ns.LINE) - math.min((room - d) / 2, DIEL_EDGE) - d / 2
   local y = ns.LINE + ns.PAD + Q.rowHeight / 2                    -- the row's middle, from the top
   diel:SetScale(k)
   diel:ClearAllPoints()
@@ -79,6 +85,12 @@ Q.rowHeight = 23                 -- the zone's plate (152 x 23): the row's heigh
 Q.rowEnd = 0                     -- where the row ends, from the frame's left
 local CAL_OVERLAP = 4            -- the calendar overlaps the plate's right by 4 (Forever's anchor)
 local PLATE, ZONE_TEXT = 152, 110  -- the zone's plate and its text, as Blizzard makes them
+-- (1.1.0) Hereabouts attached below, its bar naming the zone (SiobiMinimap.SetZoneShown): the zone's
+-- text goes and the plate shrinks to hold the clock alone, centred (92: the plate's rounded ends,
+-- 44 each, kept whole, plus 4). Tracking, the clock, the calendar and the add-on button all stay.
+Q.zoneShown = true
+local PLATE_CLOCK = 92
+local CLOCK_X = -3               -- the clock's text sits 3 right of its button's middle (Blizzard's)
 local function Outer() return ns.OUTER end
 
 local function PlaceContainer(container)
@@ -87,6 +99,25 @@ local function PlaceContainer(container)
 end
 
 local function Raise(frame, level) if type(frame) == "table" and frame.SetFrameLevel then frame:SetFrameLevel(level) end end
+
+-- the plate's art to the plate's width (Blizzard's OnButtonStateChanged sets it back to the atlas's
+-- 152 on every hover and click: a hook puts ours back after it)
+function Q.SizePlate()
+  local z = MinimapCluster and MinimapCluster.ZoneTextButton
+  if not (z and Q.plate) then return end
+  for _, key in ipairs({ "StateTexture", "AddTexture" }) do
+    local t = z[key]
+    if type(t) == "table" and t.SetWidth then t:SetWidth(Q.plate) end
+  end
+end
+
+-- (1.1.0) For Hereabouts: false while its bar under the map names the zone
+function Q.SetZoneShown(on)
+  on = on ~= false
+  if on == Q.zoneShown then return end
+  Q.zoneShown = on
+  if Q.applied then Q.PlaceHeader(); PlaceDiel() end
+end
 
 function Q.PlaceHeader()
   local c, f = MinimapCluster, ns.Border.frame
@@ -107,15 +138,31 @@ function Q.PlaceHeader()
   local function W(fr, def) local x = type(fr) == "table" and fr.GetWidth and fr:GetWidth(); return (x and x > 0) and x or def end
   local cal, ac = _G.GameTimeFrame, _G.AddonCompartmentFrame
   local tail = -CAL_OVERLAP + W(cal, 23) + 1 + W(ac, 23)
-  local over = (left + PLATE + tail + 2 * DIEL_GAP + DIEL_SIZE) - (ns.OUTER - ns.LINE)
-  local plate = PLATE - math.max(0, math.min(30, over))
-  z:SetWidth(plate)
-  for _, key in ipairs({ "StateTexture", "AddTexture" }) do
-    local t = z[key]
-    if type(t) == "table" and t.SetWidth then t:SetWidth(plate) end
+  local plate
+  if Q.zoneShown then
+    local over = (left + PLATE + tail + 2 * DIEL_GAP + DIEL_SIZE) - (ns.OUTER - ns.LINE)
+    plate = PLATE - math.max(0, math.min(30, over))
+  else
+    plate = PLATE_CLOCK
   end
-  if _G.MinimapZoneText and _G.MinimapZoneText.SetWidth then _G.MinimapZoneText:SetWidth(ZONE_TEXT - (PLATE - plate)) end
   Q.plate = plate
+  z:SetWidth(plate)
+  Q.SizePlate()
+  local zt = _G.MinimapZoneText
+  if zt and zt.SetWidth then zt:SetWidth(math.max(1, ZONE_TEXT - (PLATE - plate))) end
+  if zt and zt.SetAlpha then zt:SetAlpha(Q.zoneShown and 1 or 0) end   -- (alpha: Blizzard keeps writing it)
+  -- the clock: Blizzard's spot (the plate's right end), or centred on the clock-only plate
+  local clock = _G.TimeManagerClockButton
+  if clock and (not Q.zoneShown or Q.clockMoved) then
+    clock:ClearAllPoints()
+    if Q.zoneShown then
+      clock:SetPoint("TOPRIGHT", z, "TOPRIGHT", -4, 0)   -- (Blizzard_TimeManager.xml's anchor)
+      Q.clockMoved = nil
+    else
+      clock:SetPoint("TOP", z, "TOP", CLOCK_X, 0)
+      Q.clockMoved = true
+    end
+  end
   z:ClearAllPoints()
   z:SetPoint("TOPLEFT", f, "TOPLEFT", left, -(ns.LINE + ns.PAD))
   Raise(z, level); Raise(t, level); Raise(tb, level + 1)
@@ -346,6 +393,10 @@ function Q.Start()
   local qb = _G.QueueStatusButton
   if qb and type(qb.UpdateDefaultAnchor) == "function" then
     hooksecurefunc(qb, "UpdateDefaultAnchor", function() ns.Try("queue", PlaceQueue) end)
+  end
+  local z = MinimapCluster.ZoneTextButton
+  if z and type(z.OnButtonStateChanged) == "function" then
+    hooksecurefunc(z, "OnButtonStateChanged", function() ns.Try("header", Q.SizePlate) end)
   end
   m:HookScript("OnMouseUp", function(self) ns.Try("ping", CornerPing, self) end)
   if m.OnLeave then hooksecurefunc(m, "OnLeave", function() ns.Try("zoom", ShowZoom) end) end

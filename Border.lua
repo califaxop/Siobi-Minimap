@@ -136,10 +136,13 @@ function B.SetJoinedBelow(on)
 end
 
 -- For our other addons (Hereabouts attaches its list below the minimap): the frame, the border's
--- size, a border like ours for their own frames, and the joined-below switch.
+-- size, a border like ours for their own frames, the joined-below switch, and the zone switch.
 SiobiMinimap = {
-  API = 3,
+  API = 4,
   GetFrame = function() return B.frame end,
+  -- (API 4) false: another addon names the zone (Hereabouts' bar, attached below): the header keeps
+  -- tracking, the clock, the calendar and the add-on button, without the zone's text
+  SetZoneShown = function(on) ns.Try("zone", ns.Square.SetZoneShown, on) end,
   SetJoinedBelow = function(on) ns.Try("joined", B.SetJoinedBelow, on) end,
   -- kind "unitframe" (the player frame's) or "drawn"; line: the band; inset: how far the map's
   -- bottom edge sits above our frame's bottom (a list joined below starts there)

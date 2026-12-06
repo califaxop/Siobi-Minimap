@@ -69,6 +69,11 @@ MinimapCompassTexture = obj("MinimapCompassTexture"); MinimapCompassTextureUnder
 MinimapCluster = obj("MinimapCluster")
 MinimapCluster.MinimapContainer = obj("MinimapContainer")
 MinimapCluster.ZoneTextButton = obj("ZoneTextButton"); MinimapCluster.ZoneTextButton._w, MinimapCluster.ZoneTextButton._h = 152, 23
+MinimapCluster.ZoneTextButton.StateTexture = obj("StateTexture"); MinimapCluster.ZoneTextButton.AddTexture = obj("AddTexture")
+-- Blizzard's MinimapZoneTextButtonMixin:OnButtonStateChanged (Camelot): the plate's art back at the atlas's size
+MinimapCluster.ZoneTextButton.OnButtonStateChanged = function(self) self.StateTexture:SetWidth(152); self.AddTexture:SetWidth(152) end
+MinimapZoneText = obj("MinimapZoneText")
+TimeManagerClockButton = obj("TimeManagerClockButton"); TimeManagerClockButton._w = 40
 MinimapCluster.Tracking = obj("Tracking"); MinimapCluster.Tracking._w = 17
 MinimapCluster.Tracking.Button = obj("TrackingButton"); MinimapCluster.Tracking.Button._w = 23
 MinimapCluster.IndicatorFrame = obj("IndicatorFrame")
@@ -287,8 +292,8 @@ test("addons' minimap buttons go in Blizzard's add-on button by default; /smm bu
   assert(DBIcon.menu.a)
 end)
 
-test("for Hereabouts: SiobiMinimap (API 3): the frame, the border's size, a border like ours, joined below four corners and flush", function()
-  assert(SiobiMinimap and SiobiMinimap.API == 3 and SiobiMinimap.GetFrame() == F())
+test("for Hereabouts: SiobiMinimap (API 3+): the frame, the border's size, a border like ours, joined below four corners and flush", function()
+  assert(SiobiMinimap and SiobiMinimap.API >= 3 and SiobiMinimap.GetFrame() == F())
   local b = SiobiMinimap.GetBorder()
   assert(b.kind == "unitframe" and b.line == 3.5 and b.inset == 3 and b.size == 6)
   -- a border like ours on another frame, its top open (a list joined below the minimap)
@@ -344,6 +349,39 @@ test("the group finder's eye: bottom left corner when in its default spot, left 
   ns.Square.PlaceQueue()
   assert(#b._points == 0 and ns.Square.queue:find("Edit Mode"), "moved in Edit Mode: not touched")
   _G.QueueStatusButton = nil
+end)
+
+test("for Hereabouts (API 4): its bar names the zone: the zone's text goes, the plate holds the clock, centred; the sun 30 at the row's end", function()
+  local z, Q = MinimapCluster.ZoneTextButton, ns.Square
+  local d = MinimapCluster.DielFrame
+  d._w = 42
+  assert(SiobiMinimap.API == 4 and Q.zoneShown and MinimapZoneText._alpha == 1)
+  assert(#TimeManagerClockButton._points == 0, "Blizzard's clock left alone while we name the zone")
+  SiobiMinimap.SetZoneShown(false)
+  assert(MinimapZoneText._alpha == 0 and Q.plate == 92 and z._w == 92 and z.StateTexture._w == 92)
+  local c = TimeManagerClockButton._points
+  assert(#c == 1 and c[1][1] == "TOP" and c[1][2] == z and c[1][4] == -3, "the clock centred on the plate")
+  -- tracking, the calendar and the add-on button keep their places on the shorter row
+  assert(AddonCompartmentFrame._points[1][2] == GameTimeFrame and GameTimeFrame._level == 11 and MinimapCluster.Tracking._level == 11)
+  assert(Q.rowEnd == 27.5 + 92 - 4 + 23 + 1 + 23, tostring(Q.rowEnd))
+  -- the sun: 30, 6.5 in from the border, its top clear of the band
+  assert(Q.dielSize == 30, tostring(Q.dielSize))
+  local k = 30 / 42
+  local p = d._points[1]
+  assert(near(p[4] * k, 265 - 3.5 - 6.5 - 15) and near(p[5] * k, -19), (p[4] * k) .. " " .. (p[5] * k))
+  assert(19 - 15 > 3.5)
+  -- a hover: Blizzard puts the art back at 152; ours after it
+  z:OnButtonStateChanged()
+  assert(z.StateTexture._w == 92 and z.AddTexture._w == 92)
+  -- Blizzard's UpdateMinimapConfig and Edit Mode: still without the zone
+  MinimapCluster:UpdateMinimapConfig()
+  assert(MinimapZoneText._alpha == 0 and Q.plate == 92 and Q.dielSize == 30)
+  -- back: the zone, Blizzard's clock spot, the sun 26
+  SiobiMinimap.SetZoneShown(true)
+  c = TimeManagerClockButton._points
+  assert(MinimapZoneText._alpha == 1 and Q.plate == 152 and z.StateTexture._w == 152 and Q.dielSize == 26)
+  assert(#c == 1 and c[1][1] == "TOPRIGHT" and c[1][2] == z and c[1][4] == -4)
+  assert(next(ns.errors) == nil, "no errors caught")
 end)
 
 io.write(string.format("\n%d passed, %d failed\n", passed, failed))
