@@ -49,6 +49,17 @@ function ns.Probe(arg)
   add(format("header: zone %s, plate %s, sun %s, add-on button scale %s", ns.Square.zoneShown and "shown" or "named by Hereabouts' bar",
     tostring(ns.Square.plate), tostring(ns.Square.dielSize), ns.Square.compartmentScale and format("%.2f", ns.Square.compartmentScale) or "not set")
     .. (ns.Square.clockFont and format(", clock font %.1f", ns.Square.clockFont) or ""))
+  do -- the add-on button against the calendar, on screen: its art's left from the calendar's art's right
+    local cal, ac = _G.GameTimeFrame, _G.AddonCompartmentFrame
+    local ca = cal and type(cal.StateTexture) == "table" and cal.StateTexture
+    local aa = ac and type(ac.StateTexture) == "table" and ac.StateTexture
+    if ca and aa and ca.GetRight and aa.GetLeft and ca:GetRight() and aa:GetLeft() then
+      local cs, as = ca:GetEffectiveScale(), aa:GetEffectiveScale()
+      add(format("add-on button (to the %s): art %.1f px right of the calendar's art, art tops %.1f / %.1f; calendar frame %.1f wide, art %.1f",
+        tostring(ns.Square.compartmentTo), aa:GetLeft() * as - ca:GetRight() * cs, aa:GetTop() * as, ca:GetTop() * cs,
+        cal:GetWidth(), ca:GetWidth()))
+    end
+  end
   add("addons' minimap buttons (LibDBIcon): " .. tostring(ns.Square.buttons or "not checked") .. "; " .. tostring(ns.Square.housed or "not checked"))
   -- other buttons on the map that aren't LibDBIcon's or Blizzard's (they can't go in the add-on button)
   local other = {}

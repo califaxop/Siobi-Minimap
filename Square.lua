@@ -91,7 +91,10 @@ Q.rowEnd = 0                     -- where the row ends, from the frame's left
 local COMPARTMENT_ART = (43 / 46) / (36 / 44)
 -- (test 4) placed by its art, centred in it: its box 18.5 across (37 of 46 columns of 23), 1 clear
 -- of the calendar's box (whose art ends 0.5 inside its frame)
-local COMPARTMENT_HALF, COMPARTMENT_GAP, CAL_MARGIN = 37 / 46 * 23 / 2, 1, 0.5
+-- (test 6) placed against the calendar's art, not its frame (Forever's calendar frame is wider than
+-- its art: test 5's "14" sat about 6 to the right), touching it like the other buttons; and 0.6 down
+-- (its box sits half a unit high in its art: rows 3..39 of 44; the calendar's 2..45 of 46)
+local COMPARTMENT_HALF, COMPARTMENT_GAP, CAL_MARGIN, COMPARTMENT_Y = 37 / 46 * 23 / 2, 0, 0.5, -0.6
 local CAL_OVERLAP = 4            -- the calendar overlaps the plate's right by 4 (Forever's anchor)
 local PLATE, ZONE_TEXT = 152, 110  -- the zone's plate and its text, as Blizzard makes them
 -- (1.1.0) Hereabouts attached below, its bar naming the zone (SiobiMinimap.SetZoneShown): the zone's
@@ -256,7 +259,9 @@ function Q.PlaceHeader()
       if type(tx) == "table" and tx.ClearAllPoints then tx:ClearAllPoints(); tx:SetPoint("CENTER") end
     end
     ac:ClearAllPoints()
-    ac:SetPoint("CENTER", cal, "RIGHT", acX, 0)
+    local calArt = type(cal.StateTexture) == "table" and cal.StateTexture.GetRight and cal.StateTexture or cal
+    ac:SetPoint("CENTER", calArt, "RIGHT", acX, COMPARTMENT_Y / r)
+    Q.compartmentTo = calArt == cal and "calendar frame" or "calendar art"
     Raise(ac, level)
     Q.compartment = true
   end
