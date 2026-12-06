@@ -111,6 +111,23 @@ local CLOCK_PAD = 5              -- (test 4) the plate: the widest time ("00:00"
 local TICKER_X, TICKER_Y = 3, 1  -- Blizzard's spot for the clock's text in its button (put back)
 local function Outer() return ns.OUTER end
 
+-- (1.1.0 test 8) a frame's own anchors, kept before we move it and put back exactly (in game the
+-- clock came back off its spot when the zone showed again: TICKER_X/Y and -4 are only a fallback)
+local function SavePoints(fr)
+  if not (fr and fr.GetNumPoints and fr.GetPoint) then return nil end
+  local ok, n = pcall(fr.GetNumPoints, fr)
+  if not (ok and type(n) == "number" and n > 0) then return nil end
+  local pts = {}
+  for i = 1, n do pts[i] = { fr:GetPoint(i) } end
+  return pts
+end
+local function RestorePoints(fr, pts)
+  if not (fr and pts and pts[1]) then return false end
+  fr:ClearAllPoints()
+  for _, p in ipairs(pts) do fr:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
+  return true
+end
+
 local function PlaceContainer(container)
   container:ClearAllPoints()
   container:SetPoint("TOP", MinimapCluster, "TOP", 0, 0)
@@ -146,7 +163,7 @@ function Q.ClockFont(own)
   local ac, z = _G.AddonCompartmentFrame, MinimapCluster and MinimapCluster.ZoneTextButton
   if not (ticker and ticker.SetFont and z) then return end
   if own then
-    if not Q.tickerFont then Q.tickerFont = { ticker:GetFont() } end
+    if not Q.tickerFont then Q.tickerFont = { ticker:GetFont() }; Q.tickerPoints = SavePoints(ticker) end
     local t = ac and type(ac.Text) == "table" and ac.Text or nil
     local path, size, flags
     if t and t.GetFont then path, size, flags = t:GetFont() end
@@ -164,10 +181,12 @@ function Q.ClockFont(own)
   elseif Q.tickerFont then
     local f = Q.tickerFont
     if f[1] and f[2] then ticker:SetFont(f[1], f[2], f[3] or "") end
-    ticker:ClearAllPoints()
-    local clock = _G.TimeManagerClockButton
-    if clock then ticker:SetPoint("CENTER", clock, "CENTER", TICKER_X, TICKER_Y) end
-    Q.tickerFont, Q.clockFont = nil, nil
+    if not RestorePoints(ticker, Q.tickerPoints) then
+      ticker:ClearAllPoints()
+      local clock = _G.TimeManagerClockButton
+      if clock then ticker:SetPoint("CENTER", clock, "CENTER", TICKER_X, TICKER_Y) end
+    end
+    Q.tickerFont, Q.clockFont, Q.tickerPoints = nil, nil, nil
   end
 end
 
@@ -241,11 +260,15 @@ function Q.PlaceHeader()
   -- the clock: Blizzard's spot (the plate's right end), or centred on the clock-only plate
   local clock = _G.TimeManagerClockButton
   if clock and (not Q.zoneShown or Q.clockMoved) then
-    clock:ClearAllPoints()
     if Q.zoneShown then
-      clock:SetPoint("TOPRIGHT", z, "TOPRIGHT", -4, 0)   -- (Blizzard_TimeManager.xml's anchor)
-      Q.clockMoved = nil
+      if not RestorePoints(clock, Q.clockPoints) then
+        clock:ClearAllPoints()
+        clock:SetPoint("TOPRIGHT", z, "TOPRIGHT", -4, 0)   -- (fallback: nothing kept)
+      end
+      Q.clockMoved, Q.clockPoints = nil, nil
     else
+      if not Q.clockMoved then Q.clockPoints = SavePoints(clock) end
+      clock:ClearAllPoints()
       clock:SetPoint("CENTER", z, "CENTER", 0, 0)   -- (its text is anchored on the plate: Q.ClockFont)
       Q.clockMoved = true
     end

@@ -23,7 +23,8 @@ MOCK.methods = {
   SetAlpha = function(s, a) s._alpha = a end, GetAlpha = function(s) return s._alpha end,
   SetSize = function(s, w, h) s._w, s._h = w, h end, GetWidth = function(s) return s._w end, GetHeight = function(s) return s._h end,
   SetWidth = function(s, w) s._w = w end, SetHeight = function(s, h) s._h = h end,
-  SetPoint = function(s, ...) table.insert(s._points, { ... }) end, ClearAllPoints = function(s) s._points = {} end,
+  SetPoint = function(s, ...) table.insert(s._points, { ... }) end,
+  GetNumPoints = function(s) return #s._points end, GetPoint = function(s, i) return unpack(s._points[i]) end, ClearAllPoints = function(s) s._points = {} end,
   SetTexture = function(s, t, ...) s._tex = t end, SetTexCoord = function(s, ...) s._coords = { ... } end,
   SetMaskTexture = function(s, t) s._mask = t end,
   GetScale = function(s) return s._scale end, SetScale = function(s, v) s._scale = v end, GetEffectiveScale = function() return 1 end,
@@ -384,6 +385,8 @@ test("for Hereabouts (API 4): its bar names the zone: the zone's text goes, the 
   d._w = 42
   assert(SiobiMinimap.API == 4 and Q.zoneShown and MinimapZoneText._alpha == 1)
   assert(#TimeManagerClockButton._points == 0, "Blizzard's clock left alone while we name the zone")
+  -- (test 8) its own spot (a test value), kept and put back exactly
+  TimeManagerClockButton:SetPoint("RIGHT", z, "RIGHT", -7, 2)
   SiobiMinimap.SetZoneShown(false)
   -- no clock font to measure here: 34
   assert(MinimapZoneText._alpha == 0 and Q.plate == 34 and z._w == 34 and z.StateTexture._w == 34)
@@ -407,6 +410,7 @@ test("for Hereabouts (API 4): its bar names the zone: the zone's text goes, the 
   -- the clock's text: the add-on button's font at its size on screen (its 0.9 and its scale), centred
   -- on the plate; the plate "00:00" measured in it: 26.3 across: 27 + 5 each side
   local T = obj("TimeManagerClockTicker"); TimeManagerClockTicker = T
+  T:SetPoint("LEFT", TimeManagerClockButton, "LEFT", 6, -1)
   T._font = { "Fonts\\ARIALN.TTF", 14, "OUTLINE" }
   T.GetFont = function(s) return s._font[1], s._font[2], s._font[3] end
   T.SetFont = function(s, a, b, c) s._font = { a, b, c } end
@@ -422,14 +426,15 @@ test("for Hereabouts (API 4): its bar names the zone: the zone's text goes, the 
   assert(Q.plate == 37 and z._w == 37, tostring(Q.plate))
   -- back: Blizzard's font and spot
   SiobiMinimap.SetZoneShown(true)
-  assert(T._font[1] == "Fonts\\ARIALN.TTF" and T._font[2] == 14 and T._points[1][2] == TimeManagerClockButton and T._points[1][4] == 3)
+  assert(T._font[1] == "Fonts\\ARIALN.TTF" and T._font[2] == 14 and #T._points == 1 and T._points[1][1] == "LEFT"
+    and T._points[1][2] == TimeManagerClockButton and T._points[1][4] == 6 and T._points[1][5] == -1, "the ticker's own spot back")
   SiobiMinimap.SetZoneShown(false)
   MOCK.methods.GetStringWidth = nil; MOCK.methods.SetFont = nil; TimeManagerClockTicker = nil; AddonCompartmentFrame.Text = nil
   -- back: the zone, Blizzard's clock spot, the sun 26
   SiobiMinimap.SetZoneShown(true)
   c = TimeManagerClockButton._points
   assert(MinimapZoneText._alpha == 1 and Q.plate == 152 and z.StateTexture._w == 152 and Q.dielSize == 26)
-  assert(#c == 1 and c[1][1] == "TOPRIGHT" and c[1][2] == z and c[1][4] == -4)
+  assert(#c == 1 and c[1][1] == "RIGHT" and c[1][2] == z and c[1][4] == -7 and c[1][5] == 2, "the clock's own spot back")
   assert(next(ns.errors) == nil, "no errors caught")
 end)
 
