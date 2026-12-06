@@ -358,12 +358,12 @@ test("for Hereabouts (API 4): its bar names the zone: the zone's text goes, the 
   assert(SiobiMinimap.API == 4 and Q.zoneShown and MinimapZoneText._alpha == 1)
   assert(#TimeManagerClockButton._points == 0, "Blizzard's clock left alone while we name the zone")
   SiobiMinimap.SetZoneShown(false)
-  assert(MinimapZoneText._alpha == 0 and Q.plate == 92 and z._w == 92 and z.StateTexture._w == 92)
+  assert(MinimapZoneText._alpha == 0 and Q.plate == 48 and z._w == 48 and z.StateTexture._w == 48)
   local c = TimeManagerClockButton._points
   assert(#c == 1 and c[1][1] == "TOP" and c[1][2] == z and c[1][4] == -3, "the clock centred on the plate")
   -- tracking, the calendar and the add-on button keep their places on the shorter row
   assert(AddonCompartmentFrame._points[1][2] == GameTimeFrame and GameTimeFrame._level == 11 and MinimapCluster.Tracking._level == 11)
-  assert(Q.rowEnd == 27.5 + 92 - 4 + 23 + 1 + 23, tostring(Q.rowEnd))
+  assert(Q.rowEnd == 27.5 + 48 - 4 + 23 + 1 + 23, tostring(Q.rowEnd))
   -- the sun: 30, 6.5 in from the border, its top clear of the band
   assert(Q.dielSize == 30, tostring(Q.dielSize))
   local k = 30 / 42
@@ -372,10 +372,10 @@ test("for Hereabouts (API 4): its bar names the zone: the zone's text goes, the 
   assert(19 - 15 > 3.5)
   -- a hover: Blizzard puts the art back at 152; ours after it
   z:OnButtonStateChanged()
-  assert(z.StateTexture._w == 92 and z.AddTexture._w == 92)
+  assert(z.StateTexture._w == 48 and z.AddTexture._w == 48)
   -- Blizzard's UpdateMinimapConfig and Edit Mode: still without the zone
   MinimapCluster:UpdateMinimapConfig()
-  assert(MinimapZoneText._alpha == 0 and Q.plate == 92 and Q.dielSize == 30)
+  assert(MinimapZoneText._alpha == 0 and Q.plate == 48 and Q.dielSize == 30)
   -- back: the zone, Blizzard's clock spot, the sun 26
   SiobiMinimap.SetZoneShown(true)
   c = TimeManagerClockButton._points

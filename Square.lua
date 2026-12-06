@@ -86,10 +86,11 @@ Q.rowEnd = 0                     -- where the row ends, from the frame's left
 local CAL_OVERLAP = 4            -- the calendar overlaps the plate's right by 4 (Forever's anchor)
 local PLATE, ZONE_TEXT = 152, 110  -- the zone's plate and its text, as Blizzard makes them
 -- (1.1.0) Hereabouts attached below, its bar naming the zone (SiobiMinimap.SetZoneShown): the zone's
--- text goes and the plate shrinks to hold the clock alone, centred (92: the plate's rounded ends,
--- 44 each, kept whole, plus 4). Tracking, the clock, the calendar and the add-on button all stay.
+-- text goes and the plate shrinks to a small box round the clock, centred (48: "12:59" with a
+-- little room each side; 1.1.0 test 1's 92 left the clock in a wide empty box). Tracking, the clock,
+-- the calendar and the add-on button all stay.
 Q.zoneShown = true
-local PLATE_CLOCK = 92
+local PLATE_CLOCK = 48
 local CLOCK_X = -3               -- the clock's text sits 3 right of its button's middle (Blizzard's)
 local function Outer() return ns.OUTER end
 
