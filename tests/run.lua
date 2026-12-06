@@ -200,15 +200,16 @@ test("the day / night badge: in line with the header's row, right of the add-on 
   local d = MinimapCluster.DielFrame
   d._w = 42
   MinimapCluster:SetEditModeScale(1)
-  -- the room: the row's end (219.75) to the border (265 - 3.5) = 41.75; the sun 26, 6.5 in from the border
+  -- the room: the row's end (219.75) to the border (265 - 3.5) = 41.75; the sun 26, its frame 2.5 in
+  -- from the border (its art about 2 more: 4.5, like the tracking button's on the left)
   assert(ns.Square.dielSize == 26, tostring(ns.Square.dielSize))
   local k = 26 / 42
   assert(near(d._scale, k))
   local p = d._points[1]
   assert(#d._points == 1 and p[1] == "CENTER" and p[2] == F() and p[3] == "TOPLEFT")
-  assert(near(p[4] * k, 242) and near(p[5] * k, -19), (p[4] * k) .. " " .. (p[5] * k))
-  -- clear of the border: top 19 - 13 = 6 (border to 3.5), right 242 + 13 = 255 (border from 261.5); 6.5 to the add-on button
-  assert(19 - 13 > 3.5 and 242 + 13 == 265 - 3.5 - 6.5 and 242 - 13 - 219.75 > 6)
+  assert(near(p[4] * k, 246) and near(p[5] * k, -19), (p[4] * k) .. " " .. (p[5] * k))
+  -- clear of the border: top 19 - 13 = 6 (border to 3.5), right 246 + 13 = 259 (border from 261.5)
+  assert(19 - 13 > 3.5 and 246 + 13 == 265 - 3.5 - 2.5 and 246 - 13 - 219.75 > 6)
   d._scale = 2; MinimapCluster:SetEditModeScale(0.5)   -- Forever re-scales it: ours goes back on
   assert(near(d._scale, k))
   MinimapCluster:SetEditModeScale(1)
@@ -381,15 +382,15 @@ test("for Hereabouts (API 4): its bar names the zone: the zone's text goes, the 
   -- no clock font to measure here: 34
   assert(MinimapZoneText._alpha == 0 and Q.plate == 34 and z._w == 34 and z.StateTexture._w == 34)
   local c = TimeManagerClockButton._points
-  assert(#c == 1 and c[1][1] == "CENTER" and c[1][2] == z and c[1][4] == -3 and c[1][5] == -1, "the clock's text on the plate's middle")
+  assert(#c == 1 and c[1][1] == "CENTER" and c[1][2] == z and c[1][4] == 0 and c[1][5] == 0, "the clock on the plate's middle")
   -- tracking, the calendar and the add-on button keep their places on the shorter row
   assert(AddonCompartmentFrame._points[1][2] == GameTimeFrame and GameTimeFrame._level == 11 and MinimapCluster.Tracking._level == 11)
   assert(near(Q.rowEnd, 27.5 + 34 - 4 + 23 + 0.5 + 37 / 46 * 23 / 2 + 23 / 2), tostring(Q.rowEnd))
-  -- the sun: 30, 6.5 in from the border, its top clear of the band
+  -- the sun: 30, its frame 2.5 in from the border, its top clear of the band
   assert(Q.dielSize == 30, tostring(Q.dielSize))
   local k = 30 / 42
   local p = d._points[1]
-  assert(near(p[4] * k, 265 - 3.5 - 6.5 - 15) and near(p[5] * k, -19), (p[4] * k) .. " " .. (p[5] * k))
+  assert(near(p[4] * k, 265 - 3.5 - 2.5 - 15) and near(p[5] * k, -19), (p[4] * k) .. " " .. (p[5] * k))
   assert(19 - 15 > 3.5)
   -- a hover: Blizzard puts the art back at 152; ours after it
   z:OnButtonStateChanged()
@@ -397,13 +398,27 @@ test("for Hereabouts (API 4): its bar names the zone: the zone's text goes, the 
   -- Blizzard's UpdateMinimapConfig and Edit Mode: still without the zone
   MinimapCluster:UpdateMinimapConfig()
   assert(MinimapZoneText._alpha == 0 and Q.plate == 34 and Q.dielSize == 30)
-  -- the clock's font measured: "00:00" 26.3 across: 27 + 5 each side
-  TimeManagerClockTicker = obj("TimeManagerClockTicker")
-  TimeManagerClockTicker.GetFont = function() return "Fonts\\ARIALN.TTF", 12, "" end
-  MOCK.methods.GetStringWidth = function(s) return s._text == "00:00" and 26.3 or nil end
+  -- the clock's text: the add-on button's font at its size on screen (its 0.9 and its scale), centred
+  -- on the plate; the plate "00:00" measured in it: 26.3 across: 27 + 5 each side
+  local T = obj("TimeManagerClockTicker"); TimeManagerClockTicker = T
+  T._font = { "Fonts\\ARIALN.TTF", 14, "OUTLINE" }
+  T.GetFont = function(s) return s._font[1], s._font[2], s._font[3] end
+  T.SetFont = function(s, a, b, c) s._font = { a, b, c } end
+  local AT = obj("ACText"); AddonCompartmentFrame.Text = AT
+  AT.GetFont = function() return "Fonts\\FRIZQT__.TTF", 10, "" end
+  AT.GetEffectiveScale = function() return 0.9 * 1.2 end
+  T.GetEffectiveScale = function() return 1 end
+  MOCK.methods.GetStringWidth = function(s) return s._text == "00:00" and s._font and 26.3 or nil end
+  MOCK.methods.SetFont = function(s, a, b, c) s._font = { a, b, c } end
   MinimapCluster:UpdateMinimapConfig()
+  assert(T._font[1] == "Fonts\\FRIZQT__.TTF" and near(T._font[2], 10.8), tostring(T._font[2]))
+  assert(T._points[1][1] == "CENTER" and T._points[1][2] == z and T._points[1][4] == 0)
   assert(Q.plate == 37 and z._w == 37, tostring(Q.plate))
-  MOCK.methods.GetStringWidth = nil; TimeManagerClockTicker = nil
+  -- back: Blizzard's font and spot
+  SiobiMinimap.SetZoneShown(true)
+  assert(T._font[1] == "Fonts\\ARIALN.TTF" and T._font[2] == 14 and T._points[1][2] == TimeManagerClockButton and T._points[1][4] == 3)
+  SiobiMinimap.SetZoneShown(false)
+  MOCK.methods.GetStringWidth = nil; MOCK.methods.SetFont = nil; TimeManagerClockTicker = nil; AddonCompartmentFrame.Text = nil
   -- back: the zone, Blizzard's clock spot, the sun 26
   SiobiMinimap.SetZoneShown(true)
   c = TimeManagerClockButton._points

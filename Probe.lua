@@ -47,7 +47,8 @@ function ns.Probe(arg)
   add("coordinates inside the frame: " .. tostring(ns.Square.coords or false) .. ", zoom buttons on the right edge: " .. tostring(ns.Square.zoom or false)
     .. ", add-on button in the header: " .. tostring(ns.Square.compartment or false))
   add(format("header: zone %s, plate %s, sun %s, add-on button scale %s", ns.Square.zoneShown and "shown" or "named by Hereabouts' bar",
-    tostring(ns.Square.plate), tostring(ns.Square.dielSize), ns.Square.compartmentScale and format("%.2f", ns.Square.compartmentScale) or "not set"))
+    tostring(ns.Square.plate), tostring(ns.Square.dielSize), ns.Square.compartmentScale and format("%.2f", ns.Square.compartmentScale) or "not set")
+    .. (ns.Square.clockFont and format(", clock font %.1f", ns.Square.clockFont) or ""))
   add("addons' minimap buttons (LibDBIcon): " .. tostring(ns.Square.buttons or "not checked") .. "; " .. tostring(ns.Square.housed or "not checked"))
   -- other buttons on the map that aren't LibDBIcon's or Blizzard's (they can't go in the add-on button)
   local other = {}

@@ -44,7 +44,10 @@ local DIEL_SIZE, DIEL_GAP = 26, 3  -- the sun, across, and its gap to the add-on
 -- (1.1.0) with the zone named by Hereabouts (Q.zoneShown false) the row is shorter: the sun 30
 -- across (its top 0.5 clear of the border's band at the row's middle)
 local DIEL_BIG = 30
-local DIEL_EDGE = 6.5               -- the sun's right edge to the border, at most
+-- the sun's frame's right edge to the border, at most (1.1.0 test 5: 2.5, so its art, about 2 in
+-- from its frame's edge at 30, sits 4.5 from the band like the tracking button on the left: 6.5
+-- left dead space on its right)
+local DIEL_EDGE = 2.5
 local function PlaceDiel()
   local diel = MinimapCluster and MinimapCluster.DielFrame
   local f = ns.Border.frame
@@ -97,7 +100,7 @@ local PLATE, ZONE_TEXT = 152, 110  -- the zone's plate and its text, as Blizzard
 Q.zoneShown = true
 local PLATE_CLOCK = 34           -- (if the clock's font can't be measured)
 local CLOCK_PAD = 5              -- (test 4) the plate: the widest time ("00:00") plus this each side
-local CLOCK_X, CLOCK_Y = -3, -1  -- the clock's text sits 3 right and 1 up of its button's middle (Blizzard's)
+local TICKER_X, TICKER_Y = 3, 1  -- Blizzard's spot for the clock's text in its button (put back)
 local function Outer() return ns.OUTER end
 
 local function PlaceContainer(container)
@@ -127,6 +130,39 @@ function Q.SetZoneShown(on)
 end
 
 -- (test 4) the clock-only plate: snug round the clock's widest time, measured in its own font
+-- (test 5) the clock-only plate: the clock's text in the add-on button's font, at its size on
+-- screen, centred on the plate the way "14" is on its button; Blizzard's font and spot put back when
+-- the zone shows again
+function Q.ClockFont(own)
+  local ticker = _G.TimeManagerClockTicker
+  local ac, z = _G.AddonCompartmentFrame, MinimapCluster and MinimapCluster.ZoneTextButton
+  if not (ticker and ticker.SetFont and z) then return end
+  if own then
+    if not Q.tickerFont then Q.tickerFont = { ticker:GetFont() } end
+    local t = ac and type(ac.Text) == "table" and ac.Text or nil
+    local path, size, flags
+    if t and t.GetFont then path, size, flags = t:GetFont() end
+    if path and size then
+      local k
+      local ok1, te = pcall(t.GetEffectiveScale, t)
+      local ok2, ce = pcall(ticker.GetEffectiveScale, ticker)
+      if ok1 and ok2 and type(te) == "number" and type(ce) == "number" and ce > 0 then k = te / ce
+      else k = 0.9 * ((ac.GetScale and ac:GetScale()) or 1) end   -- (Blizzard's 0.9 on its text, and its scale)
+      ticker:SetFont(path, size * k, flags or "")
+      Q.clockFont = size * k
+    end
+    ticker:ClearAllPoints()
+    ticker:SetPoint("CENTER", z, "CENTER", 0, 0)
+  elseif Q.tickerFont then
+    local f = Q.tickerFont
+    if f[1] and f[2] then ticker:SetFont(f[1], f[2], f[3] or "") end
+    ticker:ClearAllPoints()
+    local clock = _G.TimeManagerClockButton
+    if clock then ticker:SetPoint("CENTER", clock, "CENTER", TICKER_X, TICKER_Y) end
+    Q.tickerFont, Q.clockFont = nil, nil
+  end
+end
+
 function Q.ClockPlate()
   local ticker, f = _G.TimeManagerClockTicker, ns.Border.frame
   if not (ticker and ticker.GetFont and f) then return PLATE_CLOCK end
@@ -184,8 +220,10 @@ function Q.PlaceHeader()
     local over = (left + PLATE + tail + 2 * DIEL_GAP + DIEL_SIZE) - (ns.OUTER - ns.LINE)
     plate = PLATE - math.max(0, math.min(30, over))
   else
+    Q.ClockFont(true)
     plate = Q.ClockPlate()
   end
+  if Q.zoneShown then Q.ClockFont(false) end
   Q.plate = plate
   z:SetWidth(plate)
   Q.SizePlate()
@@ -200,7 +238,7 @@ function Q.PlaceHeader()
       clock:SetPoint("TOPRIGHT", z, "TOPRIGHT", -4, 0)   -- (Blizzard_TimeManager.xml's anchor)
       Q.clockMoved = nil
     else
-      clock:SetPoint("CENTER", z, "CENTER", CLOCK_X, CLOCK_Y)   -- (its text on the plate's middle)
+      clock:SetPoint("CENTER", z, "CENTER", 0, 0)   -- (its text is anchored on the plate: Q.ClockFont)
       Q.clockMoved = true
     end
   end
