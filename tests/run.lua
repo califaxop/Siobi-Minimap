@@ -99,6 +99,7 @@ function DBIcon:Hide(n) self.hidden[n] = true end
 function DBIcon.RegisterCallback(owner, event, fn) DBIcon.cb = fn end
 AddonCompartmentFrame = obj("AddonCompartmentFrame")
 AddonCompartmentFrame.StateTexture, AddonCompartmentFrame.AddTexture = obj("ACState"), obj("ACAdd")
+AddonCompartmentFrame.Text = obj("ACText")
 GameTimeFrame = obj("GameTimeFrame")
 GameTimeFrame.StateTexture = obj("CalState")
 BackdropTemplateMixin = {}
@@ -181,8 +182,11 @@ end)
 test("the header's buttons sit inside the frame at its top left, clear of the border, over the map", function()
   local z = MinimapCluster.ZoneTextButton
   local p = z._points[1]
-  -- the tracking button (17, its button 23) hangs off the plate's left: its left edge 10 in
-  assert(p[1] == "TOPLEFT" and p[2] == F() and p[4] == 3.5 + 4 + 8.5 + 11.5 and p[5] == -7.5, p[4] .. " " .. p[5])
+  -- the tracking button (17, its button 23) hangs 3 off the plate's left: its left edge 10 in
+  assert(MinimapCluster.Tracking._points[1][1] == "RIGHT" and MinimapCluster.Tracking._points[1][4] == -3)
+  assert(GameTimeFrame._points[1][1] == "TOPLEFT" and GameTimeFrame._points[1][4] == -4 + 3, "the calendar 3 further from the plate")
+  assert(AddonCompartmentFrame.Text._points[1][4] == 0.3 and AddonCompartmentFrame.Text._points[1][5] == 0.5, "14 on its box")
+  assert(p[1] == "TOPLEFT" and p[2] == F() and p[4] == 3.5 + 4 + 8.5 + 11.5 + 3 and p[5] == -7.5, p[4] .. " " .. p[5])
   assert(#z._points == 1)
   local a = AddonCompartmentFrame._points
   -- its art's box touching the calendar's art (which ends 0.5 inside it): its middle 9.25 - 0.5 right of it, 0.6 down
@@ -192,7 +196,7 @@ test("the header's buttons sit inside the frame at its top left, clear of the bo
   assert(GameTimeFrame._level == 11 and AddonCompartmentFrame._level == 11 and MinimapCluster.Tracking._level == 11)
   -- the plate keeps its 152 (the sun has room); the row ends at 219.75 (the add-on button's right)
   assert(ns.Square.plate == 152 and z._w == 152, tostring(ns.Square.plate))
-  assert(near(ns.Square.rowEnd, 27.5 + 152 - 4 + 23 + (-0.5 + 37 / 46 * 23 / 2 + 23 / 2)), tostring(ns.Square.rowEnd))
+  assert(near(ns.Square.rowEnd, 27.5 + 6 + 152 - 4 + 23 + (-0.5 + 37 / 46 * 23 / 2 + 23 / 2)), tostring(ns.Square.rowEnd))
   MinimapCluster:SetHeaderUnderneath(true)   -- Blizzard re-places them; ours again
   assert(#z._points == 1 and z._points[1][1] == "TOPLEFT" and AddonCompartmentFrame._points[1][2] == GameTimeFrame.StateTexture)
   MinimapCluster:SetHeaderUnderneath(false)
@@ -202,7 +206,7 @@ test("the day / night badge: in line with the header's row, right of the add-on 
   local d = MinimapCluster.DielFrame
   d._w = 42
   MinimapCluster:SetEditModeScale(1)
-  -- the room: the row's end (218.75) to the border (265 - 3.5) = 41.75; the sun 26, its frame 2.5 in
+  -- the room: the row's end (224.75) to the border (265 - 3.5) = 41.75; the sun 26, its frame 2.5 in
   -- from the border (its art about 2 more: 4.5, like the tracking button's on the left)
   assert(ns.Square.dielSize == 26, tostring(ns.Square.dielSize))
   local k = 26 / 42
@@ -211,7 +215,7 @@ test("the day / night badge: in line with the header's row, right of the add-on 
   assert(#d._points == 1 and p[1] == "CENTER" and p[2] == F() and p[3] == "TOPLEFT")
   assert(near(p[4] * k, 246) and near(p[5] * k, -19), (p[4] * k) .. " " .. (p[5] * k))
   -- clear of the border: top 19 - 13 = 6 (border to 3.5), right 246 + 13 = 259 (border from 261.5)
-  assert(19 - 13 > 3.5 and 246 + 13 == 265 - 3.5 - 2.5 and 246 - 13 - 218.75 > 6)
+  assert(19 - 13 > 3.5 and 246 + 13 == 265 - 3.5 - 2.5 and 246 - 13 - 224.75 > 6)
   d._scale = 2; MinimapCluster:SetEditModeScale(0.5)   -- Forever re-scales it: ours goes back on
   assert(near(d._scale, k))
   MinimapCluster:SetEditModeScale(1)
@@ -369,7 +373,7 @@ test("the add-on button: its box as big on screen as the tracking button's (its 
   MinimapCluster:UpdateMinimapConfig()   -- again: it doesn't grow each time
   assert(near(ac._scale, first) and near(box(), 23 * 43 / 46) and near(ns.Square.compartmentScale, first))
   -- the row ends after it at its size on screen
-  assert(ns.Square.rowEnd > 27.5 + ns.Square.plate - 4 + 23 - 0.5 + 37 / 46 * 23 / 2 + 23 / 2, tostring(ns.Square.rowEnd))
+  assert(ns.Square.rowEnd > 27.5 + 6 + ns.Square.plate - 4 + 23 - 0.5 + 37 / 46 * 23 / 2 + 23 / 2, tostring(ns.Square.rowEnd))
   ac.GetEffectiveScale = nil; ac._w, ac._h, ac._scale, tb._h = 0, 0, 1, 0
   MinimapCluster:UpdateMinimapConfig()
 end)
@@ -387,7 +391,7 @@ test("for Hereabouts (API 4): its bar names the zone: the zone's text goes, the 
   assert(#c == 1 and c[1][1] == "CENTER" and c[1][2] == z and c[1][4] == 0 and c[1][5] == 0, "the clock on the plate's middle")
   -- tracking, the calendar and the add-on button keep their places on the shorter row
   assert(AddonCompartmentFrame._points[1][2] == GameTimeFrame.StateTexture and GameTimeFrame._level == 11 and MinimapCluster.Tracking._level == 11)
-  assert(near(Q.rowEnd, 27.5 + 34 - 4 + 23 - 0.5 + 37 / 46 * 23 / 2 + 23 / 2), tostring(Q.rowEnd))
+  assert(near(Q.rowEnd, 27.5 + 6 + 34 - 4 + 23 - 0.5 + 37 / 46 * 23 / 2 + 23 / 2), tostring(Q.rowEnd))
   -- the sun: 30, its frame 2.5 in from the border, its top clear of the band
   assert(Q.dielSize == 30, tostring(Q.dielSize))
   local k = 30 / 42

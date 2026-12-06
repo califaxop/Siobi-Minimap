@@ -95,7 +95,12 @@ local COMPARTMENT_ART = (43 / 46) / (36 / 44)
 -- its art: test 5's "14" sat about 6 to the right), touching it like the other buttons; and 0.6 down
 -- (its box sits half a unit high in its art: rows 3..39 of 44; the calendar's 2..45 of 46)
 local COMPARTMENT_HALF, COMPARTMENT_GAP, CAL_MARGIN, COMPARTMENT_Y = 37 / 46 * 23 / 2, 0, 0.5, -0.6
+local COMPARTMENT_TEXT_X, COMPARTMENT_TEXT_Y = 0.3, 0.5
 local CAL_OVERLAP = 4            -- the calendar overlaps the plate's right by 4 (Forever's anchor)
+-- (1.1.0 test 7) the row's buttons spaced alike: in game the tracking button and the calendar sat
+-- 0.6 from the plate (they looked to clip into it), the add-on button 3.6 from the calendar; the
+-- tracking button and the calendar each go 3 further out
+local ROW_SPACE = 3
 local PLATE, ZONE_TEXT = 152, 110  -- the zone's plate and its text, as Blizzard makes them
 -- (1.1.0) Hereabouts attached below, its bar naming the zone (SiobiMinimap.SetZoneShown): the zone's
 -- text goes and the plate shrinks to a snug box round the clock (Q.ClockPlate), its text on the
@@ -191,7 +196,7 @@ function Q.PlaceHeader()
   local tb = t and type(t.Button) == "table" and t.Button or nil
   local tw = t and t:GetWidth() or 0
   local bw = tb and tb:GetWidth() or tw
-  local left = ns.LINE + ns.PAD + tw / 2 + math.max(tw, bw) / 2
+  local left = ns.LINE + ns.PAD + tw / 2 + math.max(tw, bw) / 2 + (t and ROW_SPACE or 0)
   local h = z:GetHeight()
   if h and h > 0 then Q.rowHeight = h end
   -- the plate narrows just enough to leave the sun its room at the row's end (its art has stretch
@@ -217,7 +222,7 @@ function Q.PlaceHeader()
   end
   local acX = (COMPARTMENT_GAP - CAL_MARGIN) / r + COMPARTMENT_HALF
   local acRight = ac and (acX + W(ac, 23) / 2) * r or 0
-  local tail = -CAL_OVERLAP + W(cal, 23) + acRight
+  local tail = -CAL_OVERLAP + ROW_SPACE + W(cal, 23) + acRight
   local plate
   if Q.zoneShown then
     local over = (left + PLATE + tail + 2 * DIEL_GAP + DIEL_SIZE) - (ns.OUTER - ns.LINE)
@@ -247,6 +252,9 @@ function Q.PlaceHeader()
   end
   z:ClearAllPoints()
   z:SetPoint("TOPLEFT", f, "TOPLEFT", left, -(ns.LINE + ns.PAD))
+  -- (test 7) Blizzard's anchors for the tracking button and the calendar, each ROW_SPACE further out
+  if t then t:ClearAllPoints(); t:SetPoint("RIGHT", z, "LEFT", -ROW_SPACE, 0) end
+  if cal then cal:ClearAllPoints(); cal:SetPoint("TOPLEFT", z, "TOPRIGHT", -CAL_OVERLAP + ROW_SPACE, 0) end
   Raise(z, level); Raise(t, level); Raise(tb, level + 1)
   Raise(_G.GameTimeFrame, level)
   Raise(c.IndicatorFrame, level)
@@ -258,6 +266,10 @@ function Q.PlaceHeader()
       local tx = ac[key]
       if type(tx) == "table" and tx.ClearAllPoints then tx:ClearAllPoints(); tx:SetPoint("CENTER") end
     end
+    -- (test 7) "14" on its art's box, not its frame's middle (the box sits 0.5 high and 0.3 right in
+    -- its art: rows 3..39 of 44, columns 5..42 of 46); its own units
+    local tx = type(ac.Text) == "table" and ac.Text or nil
+    if tx and tx.ClearAllPoints then tx:ClearAllPoints(); tx:SetPoint("CENTER", ac, "CENTER", COMPARTMENT_TEXT_X, COMPARTMENT_TEXT_Y) end
     ac:ClearAllPoints()
     local calArt = type(cal.StateTexture) == "table" and cal.StateTexture.GetRight and cal.StateTexture or cal
     ac:SetPoint("CENTER", calArt, "RIGHT", acX, COMPARTMENT_Y / r)
