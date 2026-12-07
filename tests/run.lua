@@ -543,7 +543,7 @@ test("navigation: defaults filled key by key (yours kept), per-character table, 
   ns.Fill(t, { a = 2, c = 3, sub = { b = true, d = 4 } })
   assert(t.a == 1 and t.c == 3 and t.sub.b == false and t.sub.d == 4, "never overwrites")
   local route, why = N.GetRoute()
-  assert(route == nil and why:find("no route"))
+  assert(route == nil and why == "no waypoint")
   assert(N.SetWaypointFromQuest(123) == nil)
 end)
 
@@ -645,6 +645,9 @@ test("guidance: direction only (never a route) outside ground data, distance and
   MOCK.player = { map = 1454, x = 0.5, y = 0.5 }
   MOCK.tick()
   assert(N.GetStatus().otherContinent and not N.GetStatus().distance)
+  local oc = table.concat(ns.Nav.StatusLines(), "\n")
+  assert(oc:find("you're in Kalimdor, the destination is in Eastern Kingdoms") and oc:find("Direction only — On another continent"), oc)
+  local _, why = N.GetRoute(); assert(why:find("flights and boats aren't routed yet"), why)
   -- walk to within 10 yd
   local ax, ay = toMap(1429, px - 70.7107 + 5, py + 70.7107)
   MOCK.player = { map = 1429, x = ax, y = ay }

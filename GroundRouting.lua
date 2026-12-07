@@ -28,6 +28,7 @@ G.TEXT = {
   STEEP_DESTINATION = "Destination on terrain too steep to walk",
   WATER_DESTINATION = "Destination in the sea or lava",
   OUTSIDE_VALIDATED_REGION = "Outside the validated region — no ground data",
+  OTHER_CONTINENT = "On another continent — flights and boats aren't routed yet",
   NO_PATH = "No computed path",
 }
 

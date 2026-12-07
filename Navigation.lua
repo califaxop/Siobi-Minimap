@@ -84,6 +84,17 @@ N.UpdateRoute = UpdateRoute
 
 -- status ------------------------------------------------------------------------------------------
 
+-- a continent's name from the client's map table (Data/Zones.lua), else its number
+local function ContinentName(cont)
+  local Z = ns.NavData and ns.NavData.zones or {}
+  local best
+  for id, z in pairs(Z) do
+    if z.type == 2 and z.cont == cont and (not best or id < best) then best = id end
+  end
+  return best and Z[best].name or ("continent " .. tostring(cont))
+end
+N.ContinentName = ContinentName
+
 local function Compute()
   local wp = W.GetActive()
   if not wp then return nil end
@@ -91,10 +102,13 @@ local function Compute()
     navigating = N.IsNavigating() }
   local cont, px, py = C.PlayerWorld()
   if not cont then
+    route = nil
     s.text = "your position isn't available here"
   elseif cont ~= wp.continent then
     s.otherContinent = true
-    s.text = "on another continent"
+    s.reason = "OTHER_CONTINENT"
+    route = nil
+    s.text = format("on another continent (you're in %s, the destination is in %s)", ContinentName(cont), ContinentName(wp.continent))
   else
     s.distance = C.Distance(px, py, wp.wx, wp.wy)
     s.bearing = C.Bearing(px, py, wp.wx, wp.wy)
@@ -125,7 +139,8 @@ function N.StatusLines(s)
   s = s or Compute()
   if not s then return { "No destination. Alt+click the world map to set one." } end
   local L = {}
-  L[#L + 1] = "Destination: " .. tostring(s.name) .. (s.zone and s.zone ~= s.name and (" (" .. s.zone .. ")") or "")
+  local name = tostring(s.name)
+  L[#L + 1] = "Destination: " .. name .. (s.zone and name:sub(1, #s.zone) ~= s.zone and (" (" .. s.zone .. ")") or "")
   L[#L + 1] = "Distance: " .. (s.distance and format("%d yd in a straight line", s.distance + 0.5) or s.text)
     .. (s.routeLeft and format(", about %d yd along the route", s.routeLeft + 0.5) or "")
   local T = ns.Ground and ns.Ground.TEXT or {}
@@ -275,7 +290,12 @@ function N.GetStatus() return W.Copy(Compute()) end
 -- the current plan: { conf, reason?, legs, points = {x1, y1, ...} (world yards), length, warnings, ... }
 function N.GetRoute()
   if not route then Compute() end
-  if not route then return nil, "no route (no waypoint, or it's on another continent)" end
+  if not route then
+    local s = Compute()
+    if not s then return nil, "no waypoint" end
+    if s.otherContinent then return nil, "no route: the destination is " .. s.text .. "; flights and boats aren't routed yet" end
+    return nil, "no route: " .. tostring(s.text)
+  end
   return W.Copy(route.plan)
 end
 function N.GetCoverage() return ns.WorldData.Coverage() end
