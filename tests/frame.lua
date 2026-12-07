@@ -128,14 +128,21 @@ test("compass: N, E, S, W in the lip, 4 in from the bronze (S 4 higher, clear of
   assert(GameTimeFrame._level == (f._level or 2) + 4)
 end)
 
-test("the divider: one pixel at the map's bottom edge, from band to band, bronze at 0.7, kept whole", function()
-  local d = L.divider
-  assert(d._h == 1 and d._tex == "Interface\\Buttons\\WHITE8X8")
-  assert(near(d._vc[1], 0.86) and near(d._vc[4], 0.7))
-  local a, b = pt(d, 1), pt(d, 2)
-  assert(a[1] == "BOTTOMLEFT" and a[2] == Minimap and a[3] == "BOTTOMLEFT" and near(a[4], 0.5) and a[5] == 0)
-  assert(b[1] == "BOTTOMRIGHT" and b[2] == Minimap and near(b[4], -0.5))
-  assert(B.border.pieces.L._shown and B.border.pieces.R._shown, "the side borders stay")
+test("the seam (test 7): joined below, the frame's own bottom band between the side bands; no 1px divider", function()
+  assert(L.divider == nil, "the 1px divider is gone")
+  local t = L.seam
+  local a, b = pt(t, 1), pt(t, 2)
+  assert(a[1] == "BOTTOMLEFT" and a[2] == f and near(a[4], 3.5) and a[5] == 0 and b[1] == "BOTTOMRIGHT" and near(b[4], -3.5), "inner left to inner right")
+  assert(near(t._h, 6) and t._tex == 8036209, "the player frame's piece, 6 deep")
+  local c = t._coords
+  assert(near(c[1], (1203 + (1599 - 1203) * 299.5 / 396) / 2048) and near(c[3], (1 + 142 * 109 / 142) / 1024) and near(c[4], (1 + 142 * 121 / 142) / 1024), "its bottom side")
+  assert(not t._shown, "not joined: our own bottom border")
+  SiobiMinimap.SetJoinedBelow(true)
+  assert(t._shown and not B.border.pieces.B._shown and B.border.pieces.L._shown and B.border.pieces.R._shown, "joined: the seam, the sides run on")
+  assert(L.LineY() - 4.5 > 6 and L.LineY() - 9 > 6 and L.LineY() - 6 > 6, "S, the row and the coordinates above the band")
+  B.Tint(1, 0.5, 0.5); assert(near(t._vc[2], 0.5), "tinted with the border"); B.Tint(1, 1, 1)
+  SiobiMinimap.SetJoinedBelow(false)
+  assert(not t._shown)
 end)
 
 test("the frame square round the map: no row under it, no caption bar; Edit Mode's box the frame", function()

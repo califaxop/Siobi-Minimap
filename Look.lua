@@ -1,6 +1,6 @@
 -- (1.2.0) The frame look (SiobiMinimapDB.look "frame", the default; /smm look header for 1.1.0's).
--- The minimap as a map window in the player frame's bronze: the map fills the frame, a metal divider
--- at the map's bottom edge (Hereabouts' sections start right under it when its list is attached).
+-- The minimap as a map window in the player frame's bronze: the map fills the frame; joined below, the
+-- frame's own bottom band is the seam (Hereabouts' sections start right under it).
 -- Inside the border, against its top: one group, the tracking button, the zone's name on a pill cut
 -- from the add-on button's own art, the sun / moon (over N, which stays in the lip underneath).
 -- Along the bottom, on S's line: the clock, the calendar (mail beside it), the add-on count (each in
@@ -37,13 +37,12 @@ local LETTER = 9                  -- the compass letters' size
 local LETTER_A = 0.9
 local LIP = 4                     -- the letters, in from the bronze
 local TICK = 3                    -- each letter's tick, on its inward side
-local DIVIDER_A = 0.7
 local ZONE = { 0.91, 0.77, 0.47 } -- the title's colour (Hereabouts' zone colour)
 local GOLD = { 1, 0.82, 0 }       -- the coordinates'
 local ZONE_SIZE = 14              -- the zone's font size
 local COORD_SIZE = 11             -- the coordinates' font size
 local COORD_H = 12                -- their line, tall (the zoom buttons sit above it)
-local S_LIFT = 4                  -- S (and the lip's bottom) this much higher: clear of the divider
+local S_LIFT = 4                  -- S (and the lip's bottom) this much higher: clear of the bottom band
 local EDGE = 0.3                  -- (test 5) the row's border: its corners this much of the count's art
 local CLOCK_PAD = 4               -- the clock's text in from its border's ends
 local RING_INNER = 33 / 42        -- the day / night badge's sun inside its ring (when only the ring is found)
@@ -119,6 +118,7 @@ end
 
 function L.OnJoined()
   L.AnchorFrame()
+  L.PlaceSeam()
   if ns.Square.applied then ns.Square.FitCluster() end
 end
 
@@ -153,7 +153,7 @@ function L.PlaceCompass(rot)
   local half = LETTER / 2
   local edge = (ns.LINE - ns.INSET) + LIP + half          -- a letter's middle, in from the map's edge
   local hx, hy = ns.MAP / 2 - edge, ns.MAP / 2 - edge
-  local hyB = hy - S_LIFT                                   -- (the bottom: S clear of the divider)
+  local hyB = hy - S_LIFT                                   -- (the bottom: S clear of the bottom band)
   -- (on a map too small to keep them off the player arrow in its middle: none)
   local show = hx > 24 and hyB > 24
   L.compassShown = show
@@ -194,23 +194,24 @@ local function Rotating()
 end
 
 ---------------------------------------------------------------------------
--- The divider: the bottom of the map's well, one pixel of bronze between the side borders
----------------------------------------------------------------------------
-local function MakeDivider(f)
-  local t = f:CreateTexture(nil, "OVERLAY")
-  t:SetTexture(WHITE)
-  t:SetVertexColor(BRONZE[1], BRONZE[2], BRONZE[3], DIVIDER_A)
-  t:SetHeight(1)
-  Crisp(t)
-  L.divider = t
+-- (test 7) The seam: with a list joined below, our bottom corners go (the sides run on into it) and
+-- the map ends on the frame's own bottom band, the player frame's piece (Border.lua), stretched
+-- between the side bands, its band at our bottom edge. Not joined: our full border is there already.
+local function MakeSeam(f)
+  local t, h = B.SeamPiece(f)
+  L.seam, L.seamH = t, h
+  L.seamObj = { pieces = { S = t } }   -- (tinted with the border on hover)
+  B.made[L.seamObj] = true
+  t:Hide()
 end
-local function PlaceDivider()
-  local t, m = L.divider, _G.Minimap
-  if not (t and m) then return end
-  local side = ns.LINE - ns.INSET           -- the band's inner edge, from the map's
+function L.PlaceSeam()
+  local t, f = L.seam, B.frame
+  if not (t and f) then return end
   t:ClearAllPoints()
-  t:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", side, 0)
-  t:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -side, 0)
+  t:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", ns.LINE, 0)
+  t:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -ns.LINE, 0)
+  t:SetHeight(L.seamH)
+  t:SetShown(B.joined and true or false)
 end
 
 ---------------------------------------------------------------------------
@@ -417,7 +418,7 @@ function L.UpdateZone()
 end
 
 ---------------------------------------------------------------------------
--- The bottom line: S's middle (in the lip, clear of the divider). The row at the left and the
+-- The bottom line: S's middle (in the lip, clear of the bottom band). The row at the left and the
 -- coordinates at the right share it.
 ---------------------------------------------------------------------------
 function L.LineY()   -- from our frame's bottom
@@ -800,7 +801,7 @@ end
 function L.Apply()
   if not L.on then return end
   L.AnchorFrame()
-  PlaceDivider()
+  L.PlaceSeam()
   L.rotating = Rotating() and true or false
   L.facing = nil
   L.PlaceCompass(nil)
@@ -826,7 +827,7 @@ function L.Start(m)
   L.on = true
   local f = B.frame
   MakeCompass(f)
-  MakeDivider(f)
+  MakeSeam(f)
   MakeIslet(f)
   L.slot = CreateFrame("Frame", "SiobiMinimapFoldSlot", f)
   L.slot:SetSize(ROW, ROW)

@@ -74,6 +74,24 @@ function B.NewBorder(parent)
   return o
 end
 
+-- (1.2.0 test 7) the bottom side's piece alone (the player frame's band, its chamfer and inner
+-- shadow; the drawn fallback's otherwise), for the seam where a frame joins below: the texture and
+-- its height in UI units, the band at its bottom
+function B.SeamPiece(parent)
+  local t = parent:CreateTexture(nil, "BORDER", nil, 1)
+  local U = B.UNIT
+  local file, L, R, T, Bt = AtlasBox(U.atlas)
+  if B.kind ~= "drawn" and file then
+    local p = U.B
+    t:SetTexture(file)
+    t:SetTexCoord(L + (R - L) * p[1] / U.w, L + (R - L) * p[2] / U.w, T + (Bt - T) * p[3] / U.h, T + (Bt - T) * p[4] / U.h)
+    return t, U.size
+  end
+  local k, e = BOX / TEX, 0.5 / TEX
+  t:SetTexture(FILE); t:SetTexCoord(0.5 - e, 0.5 + e, 1 - k, 1)
+  return t, B.CORNER
+end
+
 -- the drawn fallback: Media/Border.tga as nine pieces (8-unit corners, edges from each side's middle)
 local function DrawnBorder(f)
   local C, k, e = B.CORNER, BOX / TEX, 0.5 / TEX
@@ -171,8 +189,8 @@ SiobiMinimap = {
     if o then B.made[o] = true end
     return o
   end,
-  -- (API 5) "frame" (a map window: the zone on an islet at the top, nothing under the map but the
-  -- divider; a list joined below starts right under it) or "header" (1.1.0's)
+  -- (API 5) "frame" (a map window: the zone on an islet at the top; joined below, the frame's own
+  -- bottom band is the seam, the list starts right under it) or "header" (1.1.0's)
   GetLook = function() return ns.LookName() end,
   -- (API 5, frame look) a place for Hereabouts' fold button in the bottom row (the clock, the
   -- calendar, then it): true returns our slot frame (ROW square, in our units) to anchor and scale
