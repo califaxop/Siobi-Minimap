@@ -3,6 +3,29 @@
 Read with `NAVIGATION_TECHNICAL_AUDIT.md`: every API named here is documented in Forever 71309 but
 still **to verify** in game. This is a proposal for review, not built yet.
 
+## 0. What this is (revised after review)
+
+Siobi Navigation is a **best-available navigation system**, not a GPS or a terrain navigation
+engine. It routes with the best data that exists, says how good each part is, and stays useful with
+**no player data collection at all**. These four client limits are accepted constraints:
+
+1. Flight and voyage durations are not exposed.
+2. Transport schedules and live transport state are not exposed.
+3. Terrain-aware pathfinding is not available at runtime.
+4. Native quest-location APIs may be empty on Forever. Quest destinations come from Hereabouts
+   (Questie data).
+
+The intended workflow:
+
+1. Claude builds the initial database from compatible sources (§2a).
+2. Siobi reads character-specific facts from the client (discovered flight masters, faction, level).
+3. Missing timings are estimated and labelled.
+4. The player confirms boarding and arrival on transports.
+5. Optionally, the player verifies a specific missing location or route.
+6. New verified data drops in without engine changes.
+
+Step 5 is never required.
+
 ## 1. Principles
 
 1. **An extension.** Navigation is a set of new files. Existing files change only where noted
@@ -18,7 +41,9 @@ still **to verify** in game. This is a proposal for review, not built yet.
    only read them.
 5. **Data is separate from code.** World data lives in `Data/*.lua` files, generated or curated.
    The engine never names a zone, node or transport.
-6. **Honesty over coverage.**
+6. **Best available, always labelled.** Every route is shown with how good each step is. A
+   straight line is only ever a *direction*, never a road or route.
+7. **Honesty over coverage.**
    - Every node and edge carries a confidence.
    - Every time is labelled measured, estimated or unknown.
    - Unverified edges never enter a route presented as usable.
@@ -34,15 +59,34 @@ New files, in load order (after the existing four):
 | `WorldData.lua` | Loads the data files into one indexed graph (nodes by ID, outgoing edges, spatial buckets per continent). Validates the schema at load and counts problems for the probe. | Data, Coords |
 | `Waypoint.lua` | Waypoint objects, the active destination, saved and named waypoints, persistence, map-click creation. | Coords, Core |
 | `Transport.lua` | Availability of flight and transport edges for this character: discovery, faction, the flight master's live route list, learned timings, manual confirmation state. | WorldData |
-| `GroundRouting.lua` | Connects arbitrary points (player, destination) into the graph: candidate nearby nodes, walking-edge estimates, the straight-line fallback. | WorldData, Coords |
+| `GroundRouting.lua` | Connects arbitrary points (player, destination) into the graph: the computed ground network (§5.5), Approximate attachments, and direct-bearing links where nothing better exists. | WorldData, Coords |
 | `RouteEngine.lua` | Dijkstra over time costs with availability filters. Best available route, plus the best route needing an unlock. Pure: graph in, route out. | — (data passed in) |
 | `Navigation.lua` | Lifecycle (Start / Stop), the active route, step progression, deviation and recalculation policy, throttled position tracking, the callback registry, the public API. | everything above |
 | `MapRenderer.lua` | World map: data provider, pins, route lines. | Navigation (read-only) |
 | `MinimapRenderer.lua` | Minimap overlay: local segment, next target, destination marker, edge arrow. | Navigation, Coords |
 | `NavigationUI.lua` | Compact status panel, `/smm nav` output, manual-confirm buttons. | Navigation |
-| `Recorder.lua` (dev/verification) | `/smm nav record`: captures positions, flight-master routes and timings in game so data can be promoted to **Verified**. | Coords, Transport |
+| `Recorder.lua` (**optional**) | `/smm nav record`: verify one specific missing or doubtful place or road. Timings are measured automatically as you travel anyway. Never needed for navigation to work. | Coords, Transport |
 
 Each file is small, exposes one table under `ns`, and is tested offline in `tests/`.
+
+## 2a. Where the data comes from (no player surveying)
+
+Sources were reviewed in this order. The player is the last resort, and only for specific records.
+
+| # | Source | What it gives | Compatibility / licence | Used as |
+|---|---|---|---|---|
+| 1 | **Forever client tables** (build 71309, via wago.tools DB2) | 101 taxi nodes, 328 directed flight paths with full flight geometry (10,965 points), 15 transport paths with dock stops, **372 named places with world positions** (`AreaPOI`: towns, outposts, landmarks), 1,404 areas, 60 maps with world rectangles (`UiMapAssignment`), 333 area triggers | Forever's own data. Coordinates are native. Facts derived from it go into our data files (no Blizzard art) | Nodes, flights, transports, geographic coverage |
+| 2 | **Forever client terrain** (ADT tiles via wago.tools CASC; Eastern Kingdoms alone is 736 tiles of heights and water; checked downloadable) | Heightmap and water for every tile, Forever's new zones included | Native. Processed **offline by Claude**; only derived polylines are shipped | **Computed ground routes** (§5.5) |
+| 3 | **Forever client APIs** (runtime) | Discovered flight masters, faction, position, map transforms, dungeon entrances (if filled) | Native | Character-specific availability |
+| 4 | **Questie's Forever database** (runtime, when installed; Hereabouts already reads it) | Quest NPC and objective locations, dungeon entrances, 61 flight-master and 56 innkeeper NPCs, **503 NPC patrol paths** (22,934 points) | **GPLv3. Not bundled** into Siobi (All Rights Reserved). Read at runtime only, from the user's own Questie | Quest destinations (through Hereabouts); optional extra evidence for ground routes (patrol paths are walked by NPCs) |
+| 5 | **Hereabouts' own data** (dungeon entrances, progression places) | Destinations | Our addon | Destinations through the API |
+| 6 | Vanilla / Classic emulator data (creature spawns, navmeshes "mmaps") | Roads via navmesh | **Excluded.** Your standing rule excludes emulator data. Its terrain is vanilla, not Forever (new zones and changes missing); GPL | Not used (can be revisited only with your approval and per-zone validation) |
+| 7 | Wowhead and similar sites | Coordinates | **Excluded** (standing rule; unreachable from here) | Not used |
+| 8 | Other addons (TomTom, HandyNotes, gathering "Routes") | No travel networks | — | Nothing to take |
+| 9 | **Player** (optional) | Measured flight/voyage times; a verified walk of one missing road | Native | Improves specific records only |
+
+Nothing from an excluded source is substituted silently. Where a source can't fill a gap, the gap is
+shown (§7, coverage).
 
 ## 3. Coordinates
 
@@ -106,9 +150,14 @@ World point { continent, wx, wy }            -- yards; what routing uses
 Two dynamic nodes are added per query: **START** (the player) and **GOAL** (the destination).
 `GroundRouting` connects each to the k nearest reachable graph nodes on the same continent.
 
-- **Within reach:** a walking edge, cost = distance ÷ speed, labelled **Approximate**.
-- **START to GOAL directly** (same continent): the same kind of walking edge, also Approximate.
-  This keeps short trips sensible ("just walk there").
+- **Attachment** uses the computed ground network (§5.5) when the point lies on or near it: the
+  path from the point to the nearest network vertex is computed the same way and is
+  **Approximate**.
+- **Where no network reaches** (gaps, Forever zones not yet processed): a **direct-bearing** link
+  with a cost estimate (distance ÷ speed × detour factor). It lets the engine compare options,
+  but it is drawn and named only as a **direction**, never as a path (§5.5, §7).
+- **START to GOAL directly** (same continent) is considered the same way, so short trips stay
+  sensible ("just go there").
 
 ### 5.2 Availability (per edge, evaluated per query)
 
@@ -141,20 +190,72 @@ Two dynamic nodes are added per query: **START** (the player) and **GOAL** (the 
 
   plus totals and `status`.
 
-**Wording.** The UI never says "optimal". It says **"Fastest known route"** when every step is
-Verified with measured times, otherwise **"Estimated route (approximate)"**. "No known route" is
-shown when the graph can't reach the goal; then only the labelled bearing fallback is offered.
+**Wording.** The UI never says "optimal". It shows one of:
+
+- **"Best available route"** + the step quality summary (§7a);
+- **"Fastest known route"**, only when every step is Verified with measured times;
+- **"Direction only"**, when no graph path exists and only a bearing can be given.
 
 ### 5.4 Times
 
 | Mode | Default source | Upgrade path |
 |---|---|---|
-| Walk / ground | distance ÷ `GetUnitSpeed` run speed (mounted speed when mounted) × detour factor (configurable, default 1.3) | Verified ground edges carry measured seconds |
-| Flight | path length (TaxiPathNode geometry) ÷ configurable taxi speed + configurable take-off/landing overhead | **Learned**: real duration measured by `UnitOnTaxi` start/stop for that From → To pair |
-| Boat / zeppelin / airship | path length ÷ configurable transport speed; wait = configurable (default: unknown, shown as "wait: unknown") | **Learned** from confirmed boardings and arrivals |
+| Walk / ground | computed path length ÷ the player's current speed (`GetUnitSpeed`). Direct-bearing links: straight distance × detour factor (configurable, default 1.4) ÷ speed | Verified walks carry measured seconds |
+| Flight | flight-path length from the client's own flight geometry ÷ an **assumed taxi speed** + an assumed take-off/landing overhead | **Calibration**: one measured flight fixes the speed for all flights (still labelled *estimated*, "calibrated from N flights"). **Measured** per path once that path is flown |
+| Boat / zeppelin / airship | path length ÷ an assumed transport speed. Wait: an **assumed average wait** per mode (configurable), because schedules are unknowable | Calibrated by any measured voyage. Measured per route once sailed |
 
-Learned timings are stored account-wide (`SiobiMinimapDB.nav.learned`). They are labelled
-"measured" with the sample count.
+Every time shown carries its kind:
+
+- **"~12 min (estimated)"**;
+- **"~12 min (estimated, calibrated)"**;
+- **"11 min 40 s (measured, 3×)"**;
+- **"wait unknown — assumed ~5 min"**.
+
+Estimated times are rounded to whole minutes and always carry "~". They are **never shown as exact
+flight or voyage times**.
+
+The assumed speeds and waits are settings, with defaults you approve at M5 (implementation-plan
+decision R5). The order of flights by time does not depend on the assumed speed. Only comparisons
+between flying and walking do, and that is why measuring a single flight improves every route.
+
+Learned timings are stored account-wide (`SiobiMinimapDB.nav.learned`) per edge: estimate, mean
+measured seconds, count, last date, source.
+
+### 5.5 Ground navigation: three explicit states
+
+| State | Meaning | Source | How it is shown |
+|---|---|---|---|
+| **Verified** | A recorded traversable route | A player walk (`Recorder`), or a computed path that a player has since confirmed | Solid bronze line. "Route (verified)" |
+| **Approximate** | An estimated route over terrain known to be walkable, possibly incomplete | **Computed offline from Forever's terrain** (below), optionally supported by Questie patrol paths at runtime | Lighter bronze line. "Approximate route" |
+| **Direct bearing** | Directional guidance only. **Not a path** | Nothing better exists between these points | No line along the ground: an arrow or chevron toward the target, a different colour, the label "Direction only — no known path" |
+
+**Computed ground network** (Claude, offline, `tools/gen_ground.py`):
+
+1. Download each continent's terrain tiles (heights, water) from the Forever build.
+2. Build a coarse walkability grid (about 8–17 yd cells): the slope limit, deep water as swim-only
+   (higher cost), map edges blocked.
+3. Choose anchor points from client data: the 372 named places (`AreaPOI`), flight masters,
+   transport docks, dungeon entrances, and **zone-border crossings** (cells on a zone boundary that
+   are walkable on both sides, from `UiMapAssignment`).
+4. Run least-cost paths between neighbouring anchors on the grid (offline A\* — a terrain
+   heuristic is fine there). Simplify the paths and ship them as polylines with their lengths.
+5. Ship only derived polylines and lengths, never the terrain itself.
+
+**Known limits, documented and shown in diagnostics:**
+
+- **Buildings, bridges, caves and city interiors aren't in the heightmap** (they're WMO objects).
+  Cities and gorges with bridges may route oddly or not at all. They are flagged per zone until a
+  later pass adds those objects, or until a player verifies a specific crossing.
+- **Trees, fences and small props aren't modelled.**
+- **The result is a plausible walkable route, not "the road".** It is labelled **Approximate**
+  and is never called optimal or a road.
+- **Forever's new zones are included** (same process), with the same limits.
+
+**Feasibility.** Fetching one terrain tile from this build worked (1 of 736 Eastern Kingdoms tiles;
+its heights and water are present). Processing whole continents, and how well the result matches
+the real roads, is unproven: it is milestone M3's first spike, with a go/no-go. If it fails, ground
+routing falls back to anchors + direct bearing (every leg labelled), and the system is still useful
+for flights and transports.
 
 ## 6. Navigation lifecycle
 
@@ -178,12 +279,43 @@ idle ──SetWaypoint/Start──▶ routing ──route──▶ navigating(st
   - a discovery or faction change (`TAXI_NODE_STATUS_CHANGED`);
   - the data reloads;
   - a manual "missed it / take another route".
-- **Transport steps** need confirmation. The UI shows **"Board the zeppelin to Grom'gol"** with
-  **I'm aboard** and **I've arrived** buttons. Without a confirmation, the step completes only on
-  strong evidence (on the far continent within the arrival radius of the far dock). Boarding is
-  never assumed.
+- **Transport steps** run their own state machine (§6.1). Boarding and arrival are **never**
+  assumed.
 - **Caching.** The last route is cached by (start node set, goal, availability fingerprint). The
   fingerprint is the discovery set + faction + settings hash.
+
+### 6.1 Transport steps (boat, zeppelin, airship, other): manual confirmation
+
+```text
+APPROACHING ──within dock radius──▶ READY_TO_BOARD ──[Boarded] (player)──▶ BOARDED
+     ▲                                   │ [Other route] / walked away > 100 yd     │ (immediately)
+     │                                   ▼                                           ▼
+     └──────────── recalc ◀─────── MISSED (player)                              IN_TRANSIT
+                                                                                    │ position on the far continent near the far
+                                                                                    │ dock, OR player presses [Arrived] at any time
+                                                                                    ▼
+CONTINUE (next step) ◀── ARRIVAL_CONFIRMED ◀──[Arrived] (player)── ARRIVAL_CONFIRMATION_REQUIRED
+```
+
+| State | Shown to the player | Leaves on |
+|---|---|---|
+| `APPROACHING` | "Go to the zeppelin tower (Orgrimmar) — Zeppelin to Grom'gol" | Within the dock's radius |
+| `READY_TO_BOARD` | Optional prompt (on by default): "You're at the boarding point. Board when it arrives, then press **Boarded**." The wait is shown as assumed or unknown. | **Boarded** button; **Other route** → recalc |
+| `BOARDED` | "Boarded — Zeppelin to Grom'gol" | Immediately → `IN_TRANSIT` |
+| `IN_TRANSIT` | "In transit to Grom'gol. Press **Arrived** when you get off." The minimap overlay is paused. | **Arrived** button; or arrival evidence → `ARRIVAL_CONFIRMATION_REQUIRED` |
+| `ARRIVAL_CONFIRMATION_REQUIRED` | "Looks like you've reached Grom'gol — confirm?" (only after evidence: far continent and within the far dock's radius) | **Arrived** → `ARRIVAL_CONFIRMED`; **Not yet** → back to `IN_TRANSIT` |
+| `ARRIVAL_CONFIRMED` | Voyage time measured from Boarded to Arrived (optional; stored as a measurement) | Immediately → `CONTINUE` |
+| `CONTINUE` | The next segment starts | — |
+
+Further rules:
+
+- **The transport itself is never detected.** The prompts are about **where you are**, never
+  "the boat is here".
+- **If you never press Boarded,** and you show up on the far continent, the navigator asks before
+  advancing. If you show up somewhere else, it recalculates from there.
+- **Flights** are handled the same way, with one difference: `UnitOnTaxi("player")` is a direct
+  client signal. Taking a flight and landing advance automatically, with no buttons; that is
+  observation, not assumption.
 
 ## 7. Rendering
 
@@ -211,11 +343,52 @@ idle ──SetWaypoint/Start──▶ routing ──route──▶ navigating(st
     - on `MINIMAP_UPDATE_ZOOM`.
   - It hides itself when Siobi's square isn't applied, or when position is unknown (instances
     without `UnitPosition`).
-- **Style.** Bronze `{0.86, 0.66, 0.36}` (Border.BRONZE), 2-unit lines at 70% alpha. Transport
-  segments are dashed. Kept clear of the player arrow (the first 8 units from the centre aren't
-  drawn).
+- **Style.** Kept clear of the player arrow (the first 8 units from the centre aren't drawn).
+
+  | What | How it is drawn |
+  |---|---|
+  | Verified route | Bronze `{0.86, 0.66, 0.36}` (Border.BRONZE), 2-unit lines at 80% alpha |
+  | Approximate route | The same bronze, lighter: 50% alpha, 1.5 units |
+  | Transport | Dashed |
+  | Direct bearing | **No ground line.** A chevron arrow at the minimap's edge (pointing toward the target) and a dotted pale-blue tick mark on the world map from you toward the target. Labelled "Direction only". It is visually distinct, so it is never mistaken for a route. |
+
+## 7a. Coverage (diagnostics: `/smm nav coverage`)
+
+Four separate measures. A zone being listed never implies it is navigable.
+
+| Measure | Definition | Reported as |
+|---|---|---|
+| **Geographic** | The zone/map exists in our data with a world rectangle | per continent: zones represented / zones in the client |
+| **Node** | Important places present: flight masters, docks/towers, named settlements, dungeon entrances, zone crossings | per zone: counts by kind |
+| **Connection** | Travel connections known: flight edges, transport edges, computed or verified ground segments joining the zone's nodes | per zone: % of nodes in the largest connected component; flight/transport edge counts |
+| **Verified route** | Connections validated in game (walked, flown, sailed, confirmed) | per zone and overall: verified edges / all edges, by mode |
+
+The status line also says, per route: "**3 of 5 steps verified · 2 approximate · times estimated**".
 
 ## 8. Interfaces
+
+### 8.0 Quest and other destinations from Hereabouts
+
+Siobi doesn't read quest data itself and doesn't rely on native quest waypoints.
+`SetWaypointFromQuest` uses the native API only if the probe shows Forever fills it; otherwise it
+returns `nil, "unsupported"`.
+
+Hereabouts (which already reads Questie's Forever data) sends destinations as **candidates**:
+
+```lua
+N.SetDestination({
+  name = "Kill: Defias Pillager", source = "Hereabouts",
+  kind = "questgiver" | "objective" | "turnin" | "dungeon" | "progression" | "flightmaster" | "other",
+  questID = 123, npcID = 456,                 -- optional references (Questie IDs)
+  points = { {map=1436, x=0.42, y=0.31}, ... },-- one or more candidate locations (spawns)
+})
+```
+
+- **Several points.** Siobi routes to the one with the lowest route cost (for many spawns, the
+  nearest few by straight distance are evaluated).
+- **Points inside dungeons.** Hereabouts sends the entrance instead, as it already does.
+- **IDs are only carried along**, for display and links. Siobi never looks them up, so Questie's
+  data stays the single source.
 
 ### 8.1 Public API (API 5)
 
@@ -234,6 +407,9 @@ N.GetRoute()                           -- copy of the route (steps, totals, stat
 N.Start() / N.Stop() / N.IsNavigating()
 N.RegisterCallback(event, fn, owner)   -- events: "WAYPOINT_CHANGED", "ROUTE_CHANGED",
 N.UnregisterCallback(event, owner)     --   "STEP_CHANGED", "ARRIVED", "STOPPED", "STATUS"
+N.SetDestination(candidates)          -- §8.0 (Hereabouts and other callers; several points allowed)
+N.ConfirmBoarded() / N.ConfirmArrived() / N.MissedTransport()   -- §6.1 (also UI buttons)
+N.GetCoverage()                        -- §7a numbers
 N.ListSaved() / N.Save(id, name, note) / N.RemoveSaved(id) / N.Activate(id)
 ```
 
@@ -254,6 +430,8 @@ The `/smm nav` subcommands:
 - `/smm nav list`.
 - `/smm nav go <saved name>`.
 - `/smm nav debug`: route dump, availability counts, renderer state.
+- `/smm nav coverage [zone]`: the four coverage measures (§7a).
+- `/smm nav boarded` / `arrived` / `missed`: the transport confirmations, also as buttons.
 - `/smm nav record …`: verification tools.
 - `/smm probe nav`: the API probe (audit §B.10).
 
@@ -300,4 +478,7 @@ are unchanged.
 | View radius ≠ half the square | Calibrate once with the probe (factor stored per client build). |
 | Pins taint in combat | Defer pin work to out of combat. No protected calls. |
 | Transport data present in the client but not running on the server | Approximate until seen. Manual confirmation. "Report wrong route" in `/smm nav debug` output. |
-| Graph coverage thin at first | Clearly labelled straight-line fallback. Coverage grows by data only (M7). |
+| Computed ground routes poor in cities, at bridges and in caves (no building data) | Flagged per zone in coverage. Direct bearing there, labelled. A later pass adds building collision, or a player verifies a specific crossing. |
+| Terrain processing fails or is too costly | Go/no-go at the M3 spike. Fallback: anchors + direct bearing. Flights and transports are unaffected. |
+| Assumed speeds and waits are wrong | Always shown as estimates. One measured flight or voyage calibrates all the others. |
+| Graph coverage thin in some zones | Coverage diagnostics say so. Labelled direction-only fallback. Coverage grows by data only (M7). |

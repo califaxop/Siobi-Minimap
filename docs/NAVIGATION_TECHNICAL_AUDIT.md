@@ -1,5 +1,10 @@
 # Siobi Navigation — Technical Audit (Milestone 1)
 
+> **Revised after review:** the four client limits found here (no durations, no schedules or live
+> transport state, no runtime terrain pathfinding, native quest locations possibly empty) are
+> accepted constraints. How the design works around them without player surveys is in
+> `NAVIGATION_ARCHITECTURE.md` §0, §2a and §5.5.
+
 Starting point: Siobi Minimap 1.1.0 (`main`, commit 3286d74). Target client: WoW Forever 1.60.1.71309
 (Interface 16001).
 

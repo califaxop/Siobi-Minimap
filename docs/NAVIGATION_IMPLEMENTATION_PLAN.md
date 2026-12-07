@@ -1,216 +1,166 @@
-# Siobi Navigation — Implementation Plan
+# Siobi Navigation — Implementation Plan (revised after review)
+
+Siobi Navigation is a **best-available** navigation system, not a GPS or a terrain engine. The
+database is built by Claude from compatible sources. **Navigation must be useful without any player
+data collection.** Player input is limited to two things:
+
+- confirming boarding and arrival on boats and zeppelins;
+- optionally verifying specific records.
 
 Each milestone ends with:
 
-- offline tests (`lua5.1 tests/run.lua` plus new nav tests);
+- offline tests;
 - a test build `SiobiMinimap-1.2.0-testN.zip`;
-- the in-game checks from `NAVIGATION_TEST_PLAN.md` that you run and report.
+- the in-game checks in `NAVIGATION_TEST_PLAN.md`.
 
-The next milestone starts only after you approve and no critical defect is open. Work happens on
-release branches, and nothing goes to `main` until "ship".
+Those checks are a short list you run in normal play, never a survey. The next milestone starts
+only after your approval, with no critical defect open. Work happens on release branches, and
+nothing reaches `main` until "ship".
 
-**Proposed version:** 1.2.0 for the whole Navigation feature, with test builds per milestone. If
-you'd rather ship part of it early (for example waypoints alone after M2), that could be 1.2.0, and
-the rest 1.3.0.
+## Accepted limitations and their fallbacks
 
-## Review decisions (please answer before M2)
+| Limitation | Fallback | Shown as |
+|---|---|---|
+| No flight or voyage durations in the client | Length ÷ assumed speed. One measured trip calibrates the mode; per-route measurements replace estimates as you travel | "~12 min (estimated)", "(measured, 3×)" |
+| No transport schedules or live state | Assumed average wait (setting). Manual boarding and arrival confirmation. An optional prompt at the dock | "wait unknown — assumed ~5 min"; Boarded / Arrived buttons |
+| No runtime terrain pathfinding | Ground network **computed offline from Forever's terrain** (approximate). Direct bearing where none exists | Approximate route (lighter line) / "Direction only — no known path" (chevron, no line) |
+| Native quest locations may be empty | Destinations from Hereabouts (Questie data) through the API | — |
+| No building, bridge or cave data in the first terrain pass | Flagged zones. Direct bearing inside them | Coverage flags; "Direction only" |
+
+## Review decisions
 
 | # | Question | Proposal |
 |---|---|---|
-| R1 | World-map click to set a waypoint: which modifier? | **Alt+click** (Blizzard uses Ctrl+click for its own waypoint). Configurable. |
-| R2 | Mirror the next step's target into the game's own user waypoint, so Blizzard's in-world arrow and distance show it? | **Yes, but off by default until tested.** It is the single game-wide waypoint the player's own Ctrl+click also uses. |
-| R3 | Client-data flights and transports (not yet seen in game): usable as **Approximate**, labelled? | **Yes.** Otherwise no flight routing exists until every path is walked in game. They become **Verified** as you fly them (Recorder). |
-| R4 | Saved waypoints account-wide (faction-tagged) and the active destination per character? | **Yes.** |
-| R5 | Default speeds, take-off overhead and transport waits are unknown. Ship them as "unknown" (route shows "time unknown" for those legs), or as configurable estimates? | **Configurable estimates you set or approve**, always labelled *estimated*, replaced by measured times as you travel. |
-| R6 | Forward the next target to TomTom when installed? | Off by default (Hereabouts already does TomTom; avoids two arrows). |
+| R1 | World-map click to set a waypoint | **Alt+click** (configurable) |
+| R2 | Mirror the next target into the game's own waypoint and arrow | Yes, **off by default** until tested |
+| R3 | Client-data flights and transports usable before seen in game | Yes, as **Approximate**, labelled. The 5 unnamed Forever transport paths stay unverified (not routed) until seen |
+| R4 | Saved waypoints account-wide, the active destination per character | Yes |
+| R5 | Assumed speeds and waits | **You approve the defaults at M5** (I propose numbers then, each marked as an assumption). Until approved, times show as "unknown" and only flight-vs-flight order is ranked by length |
+| R6 | TomTom forwarding | Off by default |
+| R7 | Offline terrain processing for ground routes (new) | **Yes, as an M3 spike with a go/no-go.** If no-go: anchors + direct bearing only |
 
-## Milestone 2 — Waypoint foundation (+ probe)
+## Milestone 2 — Waypoints and the in-game API check
 
-**Build**
+1. `/smm probe nav`: one command, run once, in a city. It answers the to-verify items from the audit
+   (position axes, facing, view radius, flight discovery, quest waypoints, dungeon entrances). No
+   travel is needed.
+2. Core additions: `ns.Off`, deep `nav` defaults, `SiobiMinimapCharDB`, `/smm nav`.
+3. `Coords.lua`.
+4. `Waypoint.lua` (active, saved, named, notes, persistence).
+5. Alt+click on the world map; destination pin; picking flight masters, dungeon entrances and the
+   Blizzard user waypoint as destinations.
+6. API 5 skeleton: `SetWaypoint`, `SetDestination` (candidates), `ClearWaypoint`,
+   `GetActiveWaypoint`, callbacks.
+7. Status line: destination, zone, distance, **"Direction only"** (no routing yet).
 
-1. `Core.lua`:
-   - `ns.Off`;
-   - deep defaults for `nav`;
-   - `SiobiMinimapCharDB` (toc line);
-   - `/smm nav` dispatch.
-2. `Coords.lua`:
-   - map ↔ world;
-   - player position with fallback;
-   - distance and bearing.
-   Minimap-local transform code is written now but not used yet.
-3. `Probe.lua`: `/smm probe nav` (audit §B.10). **First deliverable of M2.** You run it and report.
-4. `Waypoint.lua`:
-   - the waypoint object;
-   - active destination per character;
-   - saved / named / notes;
-   - replace, clear, remove, re-select;
-   - persistence and reload.
-5. World-map Alt+click → set destination, using the canvas click handler at a lower priority than
-   Blizzard's (decision R1). A minimal destination pin (MapRenderer stub: pin only, no lines).
-6. Selecting supported pins as destinations: taxi nodes, dungeon entrances and the user waypoint, by
-   data lookup (audit §B.4).
-7. `Navigation.lua` skeleton: state, Start / Stop, callbacks. API 5 with `SetWaypoint`,
-   `ClearWaypoint`, `GetActiveWaypoint` and callbacks (route functions return nil, "not yet").
-8. Status line: destination, zone, straight-line distance, labelled **"direction only — no route
-   yet"**.
+**Exit:** probe results reported; waypoint tests pass in normal play.
 
-**Tests**
+## Milestone 3 — Database build + route engine
 
-- **Offline:** coordinate transforms against `UiMapAssignment` rectangles (known points), waypoint
-  CRUD and persistence round-trip, API argument validation, the click handler ignoring unmodified
-  clicks.
-- **In game:**
-  - the probe;
-  - waypoint create, replace, clear, save, reload;
-  - zone and continent changes;
-  - the Questie and Hereabouts present cases.
+1. **Client-table database** (`tools/gen_nav_data.py`, run by Claude):
+   - places (372 `AreaPOI`), flight masters, docks;
+   - flight edges and geometry;
+   - transport edges;
+   - zones;
+   - generated-file headers and a diff report.
+2. **Terrain spike** (`tools/gen_ground.py`, run by Claude), on one continent region first (for
+   example Elwynn, Westfall and Duskwood). It covers:
+   - download → walkability grid → zone crossings → anchor-to-anchor paths → simplified polylines;
+   - size and quality report;
+   - an overlay picture of the computed paths on the client's own map art (for your by-eye review,
+     not published).
 
-**Exit**
+   **Go/no-go with you**, then all continents, Forever's zones included.
+3. `WorldData.lua` (load, index, validate, coverage).
+4. `RouteEngine.lua` (Dijkstra, availability, unlock alternative).
+5. `GroundRouting.lua` (attach to the computed network; direct-bearing links where needed).
+6. `Navigation.lua`: steps, arrival, deviation, throttled recalculation, cache.
+7. `/smm nav coverage`.
 
-- The probe has resolved the to-verify items that M3–M4 depend on: `UnitPosition` axes, facing
-  sign, view radius, `isUndiscovered`.
+**Offline tests:**
 
-## Milestone 3 — Data + route engine (ground first)
+- Dijkstra (time not distance; directed; unreachable).
+- Availability (unverified never used; undiscovered only as an alternative).
+- Data integrity (ends exist; unique IDs; every row has a source).
+- Direct bearing never appears as a ground edge.
 
-**Build**
-
-1. `tools/gen_nav_data.py` → `Data/Taxi.lua`, `Data/TaxiPaths.lua`, `Data/Transport.lua` (generated
-   from DB2 71309; schema §5). Ground files start empty, plus a small curated seed: one or two zones
-   you pick, walked with Recorder.
-2. `WorldData.lua`: load, index, validate. Counts go to the probe.
-3. `RouteEngine.lua`: Dijkstra with availability filtering, two-run "unlock alternative", route
-   output.
-4. `GroundRouting.lua`: START / GOAL attachment, walking estimates, the labelled bearing fallback.
-5. `Navigation.lua`:
-   - step tracking;
-   - arrival radius;
-   - deviation detection;
-   - throttled recalculation;
-   - route cache and invalidation.
-6. `Recorder.lua`: `/smm nav record start|point|stop|export` for ground polylines and nodes. The
-   export prints Lua rows to copy (the addon can't write files).
-
-**Tests**
-
-- **Offline:**
-  - Dijkstra on synthetic graphs: shortest by time, not distance; directed edges; unreachable;
-    ties.
-  - Availability states: an unverified edge is never used; undiscovered → alternative only;
-    unknown → excluded.
-  - Deviation and recalculation timing with a mock clock.
-  - Generated-data integrity: every edge's ends exist, no duplicate IDs, every row has `src`.
-- **In game:**
-  - short local route;
-  - long same-zone route;
-  - inter-zone route;
-  - missing data → fallback;
-  - walking off-route → recalculation.
+**In game** (normal play): a short trip in your current zone; one inter-zone trip; walking off route.
 
 ## Milestone 4 — Rendering
 
-**Build**
-
-1. `MapRenderer.lua`:
-   - data provider;
-   - pins (destination, stops);
-   - pooled `Line`s on the canvas;
-   - redraw on map change and size change;
-   - segments on other maps clipped;
+1. World-map renderer:
+   - data provider, pins, pooled lines;
+   - verified, approximate and transport styles;
+   - the **direction-only** indicator distinct from routes;
    - no pin churn in combat.
-2. `MinimapRenderer.lua`:
-   - overlay child of `Minimap` (level +1, clipped, mouse off);
-   - local segment, next-target marker, destination marker, edge marker;
-   - rotation-aware transform from `Coords`;
-   - zoom via `MINIMAP_UPDATE_ZOOM`;
-   - hidden if the square isn't applied or position is unknown.
-3. Settings: route overlay on/off (world map and minimap separately), independent of navigation.
+2. Minimap renderer:
+   - child of `Minimap`, clipped, mouse off;
+   - rotation-aware;
+   - local segment, next target, destination, edge chevron.
+3. Overlay on/off settings, independent of navigation.
 
-**Tests**
-
-- **Offline:** world → minimap transform for both rotation modes and all four corners; clamping;
-  line pooling (no growth across 1,000 redraws).
-- **In game:**
-  - map sizes, zoom, pan;
-  - continent ↔ zone ↔ city maps;
-  - Questie pins still clickable;
-  - minimap rotating and fixed, turning on the spot;
-  - all four corners;
-  - zoom in and out;
-  - zone transitions;
-  - the Siobi border and header untouched;
-  - Hereabouts attached below.
+**Offline:** transforms for four corners × both rotation modes; pooling. **In game:** the map and
+minimap checks in the test plan, done wherever you happen to be.
 
 ## Milestone 5 — Transportation
 
-**Build**
+1. Flight availability: discovery and faction. A flight master's live route list confirms the edges
+   it shows (automatic when you open one).
+2. Flight timing: `UnitOnTaxi` start/stop → `learned` (automatic). Calibration factor.
+3. The transport state machine (ARCHITECTURE §6.1):
+   - approaching → ready to board (optional prompt) → boarded → in transit → arrival confirmation
+     → arrived → continue;
+   - plus missed / other route.
+4. Assumed speeds and waits: **you approve the defaults (R5).** Labels everywhere.
 
-1. `Transport.lua`:
-   - flight availability: faction plus discovery from `GetTaxiNodesForMap`, refreshed on
-     `TAXI_NODE_STATUS_CHANGED`;
-   - flight-master confirmation: on `TAXIMAP_OPENED`, read `GetNumRoutes`/`TaxiGetNodeSlot` and
-     promote the seen edges to **verified**, stored as learned facts;
-   - learned flight times (`UnitOnTaxi` start/stop, matched to the expected edge).
-2. Transport steps:
-   - go to the dock;
-   - show the transport name, destination and next step;
-   - **I'm aboard** / **I've arrived** confirmation;
-   - completion on the far continent near the far dock;
-   - "missed it / other route" → recalculation.
-3. Times: estimated (labelled) until measured. Waits are configurable or unknown. No schedules.
+**Offline:** discovered vs undiscovered; faction; multi-hop; every state-machine transition,
+including "never pressed Boarded"; unknown wait; alternatives. **In game:** the next flight and the
+next boat or zeppelin you take anyway.
 
-**Tests**
+## Milestone 6 — Status UI + Hereabouts
 
-- **Offline:** discovered vs undiscovered routing; faction filter; multi-hop flights; transport with
-  unknown wait; unavailable edge; alternative route comparison.
-- **In game:** a discovered flight path, an undiscovered one, a multi-hop flight, the wrong
-  faction's node, one boat, one zeppelin, and a manual confirmation (airship only if Forever has
-  one: to check in game).
+1. Status panel:
+   - destination, zone, remaining distance, method;
+   - next step, next transport;
+   - estimated time (labelled);
+   - step-quality summary;
+   - progress;
+   - Boarded / Arrived / Other route buttons.
+2. `docs/NAVIGATION_API.md`, the final API 5.
+3. Hereabouts (separate branch): "Show on map" → `SetDestination` with candidate points when
+   API ≥ 5; quest givers, objectives, turn-ins, dungeon and progression places. Otherwise 3.1.0
+   behaviour.
 
-## Milestone 6 — Navigation UI + Hereabouts integration
+## Milestone 7 — Quality pass (Claude-driven)
 
-**Build**
+1. Building-collision pass for cities and bridges, if M3's results show it matters. Same offline
+   process, adding the client's building geometry.
+2. Re-generate for the current Forever build; diff report.
+3. Coverage report reviewed with you. Zones flagged poor get a direction-only status, **not**
+   player surveys.
+4. Optional: merge any timings or verifications you've accumulated (`learned`, `verified`) into
+   `Data/Overrides.lua`.
+5. Final regression; README; ship on "ship".
 
-1. `NavigationUI.lua`: a compact status panel. It shows:
-   - destination;
-   - zone;
-   - remaining distance;
-   - current method;
-   - next step;
-   - next transport;
-   - estimated remaining time;
-   - Verified / Approximate status;
-   - progress.
+## Player participation, by milestone
 
-   It is anchored to the Siobi frame without changing it (below or beside it, configurable, and
-   hidden when Hereabouts is attached and shows the same line). It also carries the confirm
-   buttons.
-2. The final API 5 in `docs/NAVIGATION_API.md`.
-3. Hereabouts (separate branch in its repo): "Show on map" → `SiobiMinimap.Navigation.SetWaypoint`
-   when API ≥ 5, else unchanged. Optionally, Hereabouts' bar shows Siobi's next step via callbacks.
-
-**Tests**
-
-- Hereabouts absent and present.
-- Questie present.
-- The API used from `/run`.
-- Reload and logout mid-route (resume).
-- Multiple characters (active destinations don't mix; saved list shared).
-
-## Milestone 7 — Data expansion and final validation
-
-1. Fill ground data zone by zone with Recorder walks (you, or anyone using `/smm nav record`).
-   Promote client-data flights and transports to verified as they are flown and sailed.
-2. Coverage report in `/smm nav debug coverage`: per zone, the counts of nodes and edges by
-   confidence.
-3. Final regression of the whole `NAVIGATION_TEST_PLAN.md`. README and CurseForge text. Ship on
-   "ship".
-
-## What can be built reliably, what needs data, what needs manual fallback
-
-| Reliable (client API, after probe) | Needs curated / recorded data | Manual fallback |
+| Milestone | You | Optional |
 |---|---|---|
-| Waypoints from map clicks, saved waypoints, persistence | Ground nodes and edges (all zones) | Boarding and arrival on boats, zeppelins, airships |
-| World ↔ map transforms, distance, bearing | Transport mode names and the unnamed Forever paths | Times for any leg not yet measured (labelled estimates) |
-| World-map pins and lines; minimap overlay (if `UnitPosition` works) | Forever's own zones (Hyjal, Zephras Isle, Riverglades, Shen'dralas) | Position unknown in instances → navigation pauses |
-| Flight discovery (`isUndiscovered`), faction | Learned flight and voyage durations | "Missed it / take another route" |
-| Flight edges, flight and transport geometry (client tables) | Prerequisites (quests, levels) per edge | Straight-line bearing where there's no route (labelled) |
+| M2 | Run `/smm probe nav` once; set, save and clear a few waypoints | — |
+| M3 | Review the terrain spike picture; take one or two routes you'd take anyway | — |
+| M4 | Look at the map and minimap while navigating | — |
+| M5 | Approve assumed speeds and waits; press Boarded / Arrived on your next boat or zeppelin | Fly a route so timings become measured |
+| M6 | Try "Show on map" from Hereabouts | — |
+| M7 | Review the coverage report | Verify a specific flagged spot with `/smm nav record` |
+
+**No milestone requires visiting zones, flight masters, docks or roads for data collection.**
+
+## What is reliable, what is estimated, what is manual
+
+| Reliable (client data/API) | Estimated (labelled) | Manual (player) |
+|---|---|---|
+| Waypoints, map transforms, distances | Flight and voyage times until measured | Boarding and arrival confirmation |
+| Flight network and discovery, faction | Transport waits | Optional verification of specific records |
+| Transport docks and directions (named paths) | Ground routes computed from terrain | — |
+| Named places, zones, dungeon entrances | Detour factor for direction-only legs | — |
+| Quest destinations (via Hereabouts and Questie) | — | — |

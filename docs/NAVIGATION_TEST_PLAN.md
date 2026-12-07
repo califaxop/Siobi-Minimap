@@ -1,4 +1,4 @@
-# Siobi Navigation — Test Plan
+# Siobi Navigation — Test Plan (revised after review)
 
 **Status values:**
 
@@ -9,109 +9,123 @@
 
 Nothing is marked passed unless it was actually run. All entries start as **Not run**.
 
-Each in-game test names its setup. Standard setup:
+**In-game tests are done in normal play** (wherever you are, on trips you'd take anyway). None of
+them is a data-collection survey.
 
-- Siobi Minimap test build, `/reload`.
-- `/smm probe nav` printed once per session and pasted when reporting.
-
-## 0. Probe (M2, first)
+## 0. Probe (M2)
 
 | ID | Test | Expected | Status |
 |---|---|---|---|
-| P1 | `/smm probe nav` in a city, outdoors | Every listed function present/missing; position from both sources agrees within 1 yd | Not run |
-| P2 | Probe inside a dungeon | Whether `UnitPosition` / `GetPlayerMapPosition` return nil | Not run |
-| P3 | Probe at each minimap zoom level | `GetViewRadius` values; marker drawn on a known icon lines up (by eye) | Not run |
-| P4 | Probe in a zone with flight masters | `GetTaxiNodesForMap` count; undiscovered count matches the flight master's map | Not run |
-| P5 | Probe with a quest in the log | Whether `C_QuestLog.GetNextWaypoint` returns coordinates on Forever | Not run |
-| P6 | Probe while flying | `UnitOnTaxi` true; `GetPlayerFacing` value (nil?) | Not run |
+| P1 | `/smm probe nav` in a city | Each function present or missing; position from both sources agrees | Not run |
+| P2 | Same, inside any dungeon you enter | Whether position is available there (else navigation pauses with a message) | Not run |
+| P3 | Same at two minimap zoom levels | `GetViewRadius` values; a probe marker sits on a known icon | Not run |
+| P4 | Same in a zone with flight masters | Discovery list matches what the flight master shows | Not run |
+| P5 | Same with a quest in the log | Whether native quest waypoints are filled (expected: maybe not; Hereabouts is the source either way) | Not run |
 
 ## 1. Waypoints
 
 | ID | Test | Status |
 |---|---|---|
-| W1 | Alt+click on the world map creates a waypoint at that spot (pin appears; status shows name/zone/distance) | Not run |
-| W2 | Plain click, Ctrl+click and right-click still do what they did (zoom in, Blizzard waypoint, zoom out) | Not run |
-| W3 | Click the waypoint pin → navigation starts | Not run |
-| W4 | Set a second waypoint → replaces the active one | Not run |
-| W5 | `/smm nav clear` → no active waypoint, pins and overlay gone | Not run |
-| W6 | Save, name, note, re-select, remove a saved waypoint | Not run |
-| W7 | `/reload` and logout/login keep the active and saved waypoints | Not run |
-| W8 | Change zone; change continent (boat/zeppelin): waypoint unchanged, distance updates or shows "other continent" | Not run |
-| W9 | Pick a flight master pin / dungeon entrance / Blizzard user waypoint as destination | Not run |
+| W1 | Alt+click on the world map creates a waypoint (pin, status line) | Not run |
+| W2 | Plain click, Ctrl+click and right-click behave as before | Not run |
+| W3 | Click the pin → navigation starts | Not run |
+| W4 | New waypoint replaces the active one | Not run |
+| W5 | `/smm nav clear` removes pin and overlays | Not run |
+| W6 | Save / name / note / re-select / remove | Not run |
+| W7 | `/reload` and logout keep active and saved waypoints | Not run |
+| W8 | Zone and continent change: waypoint kept, distance updates or shows "other continent" | Not run |
+| W9 | Flight master / dungeon entrance / Blizzard waypoint as destination | Not run |
 | W10 | Second character: own active waypoint, shared saved list | Not run |
 
-## 2. World map
+## 2. Route quality states and labels
 
 | ID | Test | Status |
 |---|---|---|
-| M1 | Route drawn on zone map, continent map, city map | Not run |
-| M2 | Zoom in/out and pan: lines and pins stay on the right places | Not run |
-| M3 | Switch maps while open: route redrawn for the shown map; off-map parts hidden | Not run |
-| M4 | Questie pins still show and click; no overlap errors | Not run |
-| M5 | Open the map in combat: no errors, no blocked-action messages | Not run |
-| M6 | A map-resizing addon (if you use one) | Not run |
+| Q1 | A route through computed ground segments is drawn as **Approximate** (lighter line) and named so | Not run |
+| Q2 | Where no ground data exists, only the **direction-only** indicator shows (no line along the ground; "Direction only — no known path") | Not run |
+| Q3 | A verified segment (after an optional verification) is drawn solid and named "verified" | Not run |
+| Q4 | The status line summarises step quality ("3 of 5 steps verified · times estimated") | Not run |
+| Q5 | No screen anywhere says "optimal", "road" or "exact time" for estimated data | Not run |
+| Q6 | An `unverified` edge (for example an unnamed Forever transport) never appears in a route | Not run (offline + in game) |
 
-## 3. Minimap
-
-| ID | Test | Status |
-|---|---|---|
-| N1 | Fixed minimap: route segment points the right way; walk along it | Not run |
-| N2 | Rotating minimap: turn on the spot: route stays on the ground under it | Not run |
-| N3 | Destination in each of the four corners (both modes) | Not run |
-| N4 | Zoom in/out: route scales with the map | Not run |
-| N5 | Zone and map transitions (incl. indoor/hybrid map) | Not run |
-| N6 | Border, header, coordinates, zoom buttons, queue eye unchanged; Hereabouts attached below unchanged | Not run |
-| N7 | Route overlay off (setting) while navigation continues | Not run |
-
-## 4. Ground routing
+## 3. World map
 
 | ID | Test | Status |
 |---|---|---|
-| G1 | Short local route (same town) | Not run |
-| G2 | Long same-zone route | Not run |
-| G3 | Inter-zone route (via a curated crossing) | Not run |
-| G4 | Approximate route is labelled as such | Not run |
-| G5 | No data → labelled bearing only, never called a route | Not run |
-| G6 | Walk off the route → recalculates within ~10 s | Not run |
-| G7 | Destination changed mid-route → new route | Not run |
+| M1 | Route on zone, continent and city maps | Not run |
+| M2 | Zoom and pan keep lines on place | Not run |
+| M3 | Switching maps redraws; off-map parts hidden | Not run |
+| M4 | Questie pins still show and click | Not run |
+| M5 | Map opened in combat: no errors or blocked actions | Not run |
 
-## 5. Transportation
+## 4. Minimap
 
 | ID | Test | Status |
 |---|---|---|
-| T1 | Discovered flight path used; departure flight master named | Not run |
-| T2 | Undiscovered flight path not used; shown as "faster after unlock" if it would be | Not run |
-| T3 | Multi-hop flight; learned time stored after landing | Not run |
+| N1 | Fixed minimap: segment points the right way while walking | Not run |
+| N2 | Rotating minimap: turning on the spot keeps the route on the ground | Not run |
+| N3 | Target in each of the four corners, both modes | Not run |
+| N4 | Zoom in/out scales the route | Not run |
+| N5 | Zone, map and indoor transitions | Not run |
+| N6 | Border, header, coordinates, zoom buttons, queue eye, Hereabouts below: unchanged | Not run |
+| N7 | Route overlay off while navigation continues | Not run |
+
+## 5. Ground routing
+
+| ID | Test | Status |
+|---|---|---|
+| G1 | Short trip in your current zone | Not run |
+| G2 | Inter-zone trip through a computed zone crossing | Not run |
+| G3 | A city or bridge area flagged in coverage → direction only there, labelled | Not run |
+| G4 | Walking off route → recalculation within ~10 s | Not run |
+| G5 | Destination changed mid-route → new route | Not run |
+
+## 6. Transportation
+
+| ID | Test | Status |
+|---|---|---|
+| T1 | Discovered flight used; departure flight master named | Not run |
+| T2 | Undiscovered flight not used; shown as "faster after unlock" when it would be | Not run |
+| T3 | Taking a flight and landing advance automatically (`UnitOnTaxi`); time stored as measured | Not run |
 | T4 | Other faction's flight master never used | Not run |
-| T5 | Boat route: go to dock → "I'm aboard" → arrival → next step | Not run |
-| T6 | Zeppelin route, same | Not run |
-| T7 | Airship (only if Forever has one) | Not run |
-| T8 | Unknown wait shown as unknown, not as a number | Not run |
-| T9 | Missed transport → "other route" recalculates | Not run |
-| T10 | Alternative route comparison shown with its unlock | Not run |
+| T5 | Boat or zeppelin: APPROACHING → READY_TO_BOARD prompt at the dock → **Boarded** → IN_TRANSIT → **Arrived** → next step | Not run |
+| T6 | Arriving without pressing anything: the navigator asks before advancing (never assumes) | Not run |
+| T7 | **Other route** at the dock → recalculation | Not run |
+| T8 | Wait shown as "unknown — assumed ~N min", never as a departure time | Not run |
+| T9 | Estimated times shown with "~" and "(estimated)"; measured with count and date | Not run |
+| T10 | One measured flight → other flights show "(estimated, calibrated)" | Not run |
 
-## 6. Persistence and compatibility
+## 7. Coverage diagnostics
 
 | ID | Test | Status |
 |---|---|---|
-| C1 | Existing 1.1.0 settings untouched after updating (buttons in menu, housed buttons, on/off) | Not run |
-| C2 | Existing `/smm` commands unchanged (`probe`, `probe rect/square`, `buttons`, `on/off`, `errors`) | Not run |
-| C3 | Navigation disabled → behaves as 1.1.0 (no frames, no events beyond setup) | Not run |
-| C4 | Hereabouts absent | Not run |
-| C5 | Hereabouts present, its "Show on map" uses Siobi navigation | Not run |
-| C6 | Questie present | Not run |
-| C7 | Another minimap addon present → minimap renderer stays off, world map still works | Not run |
-| C8 | `/smm errors` empty after a full session of the above | Not run |
+| D1 | `/smm nav coverage` lists geographic, node, connection and verified-route coverage per zone | Not run |
+| D2 | A zone with no ground network shows geographic ✓ but low connection coverage (not "covered") | Not run |
+| D3 | `/smm probe` shows nav counts: nodes, edges by confidence, renderer states | Not run |
 
-## 7. Offline suites (added per milestone)
+## 8. Persistence and compatibility
+
+| ID | Test | Status |
+|---|---|---|
+| C1 | 1.1.0 settings untouched after updating | Not run |
+| C2 | Existing `/smm` commands unchanged | Not run |
+| C3 | Navigation disabled → behaves as 1.1.0 | Not run |
+| C4 | Hereabouts absent | Not run |
+| C5 | Hereabouts present: "Show on map" sends candidates; Siobi routes to the best one | Not run |
+| C6 | Questie present (and absent: navigation still works; quest destinations need Hereabouts + Questie) | Not run |
+| C7 | Other minimap addon: minimap renderer off, world map fine | Not run |
+| C8 | `/smm errors` empty after a session | Not run |
+
+## 9. Offline suites
 
 | Suite | Milestone | Status |
 |---|---|---|
-| Coordinate transforms (map↔world vs UiMapAssignment; minimap-local, four corners, both rotation modes) | M2 / M4 | Not run |
+| Coordinate transforms (vs UiMapAssignment; minimap four corners × two modes) | M2 / M4 | Not run |
 | Waypoint CRUD and persistence | M2 | Not run |
-| Dijkstra and availability states | M3 | Not run |
-| Generated data integrity | M3 | Not run |
-| Deviation / recalculation timing | M3 | Not run |
-| Render pooling (no growth) | M4 | Not run |
-| Transport availability and alternatives | M5 | Not run |
-| API contract (API 4 unchanged, API 5 shape) | M2 / M6 | Not run |
+| Generated data integrity (sources, IDs, ends; no direct-bearing edges in data) | M3 | Not run |
+| Dijkstra and availability (unverified never routed) | M3 | Not run |
+| Ground states and labels (verified / approximate / bearing) | M3 / M4 | Not run |
+| Transport state machine (all transitions, never auto-boarded) | M5 | Not run |
+| Time records (estimate / calibrated / measured display) | M5 | Not run |
+| Coverage computation | M3 | Not run |
+| API contract (API 4 unchanged; API 5 incl. `SetDestination` candidates) | M2 / M6 | Not run |
