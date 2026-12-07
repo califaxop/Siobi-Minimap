@@ -17,7 +17,7 @@ ns.NAV_DEFAULTS = {
   showApproximate = true, showBearing = true, mirrorNative = false, tomtom = false,
   clickModifier = "ALT", boardPrompt = true, arriveRadius = 10,
   notify = { arrive = true, step = true, sound = false },
-  saved = {}, nextID = 1, learned = {}, verified = {}, recorded = {},
+  saved = {}, nextID = 1, learned = {}, verified = {}, recorded = {}, validation = {}, minimapScale = 1,
 }
 ns.CHAR_NAV_DEFAULTS = { taxiSeen = {} }
 

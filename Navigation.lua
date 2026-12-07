@@ -82,6 +82,14 @@ local function UpdateRoute(wp, cont, px, py)
 end
 N.UpdateRoute = UpdateRoute
 
+function N.LastStatus() return status end
+
+-- for the renderers (read only, not copied: they run often): the current plan and how far along you are
+function N.CurrentPlan()
+  if not (route and N.IsNavigating()) then return nil end
+  return route.plan, route.seg
+end
+
 -- status ------------------------------------------------------------------------------------------
 
 -- a continent's name from the client's map table (Data/Zones.lua), else its number
@@ -94,6 +102,16 @@ local function ContinentName(cont)
   return best and Z[best].name or ("continent " .. tostring(cont))
 end
 N.ContinentName = ContinentName
+
+-- the continent's own uiMap (for a waypoint from world coordinates)
+function N.ContinentMap(cont)
+  local Z = ns.NavData and ns.NavData.zones or {}
+  local best
+  for id, z in pairs(Z) do
+    if z.type == 2 and z.cont == cont and (not best or id < best) then best = id end
+  end
+  return best
+end
 
 local function Compute()
   local wp = W.GetActive()
@@ -337,6 +355,7 @@ local HELP = {
   "/smm nav pin (Blizzard's map pin as the destination), /smm nav clear, /smm nav stop, /smm nav start",
   "/smm nav save [name], /smm nav note <text>, /smm nav list, /smm nav go <name>, /smm nav remove <name>",
   "/smm nav route (the planned route), /smm nav coverage (where ground routes exist)",
+  "/smm nav map | minimap | panel on | off (what's drawn; Shift+drag moves the panel, /smm nav panel reset)",
   "/smm nav on | off (after a /reload), /smm nav debug. On the world map: Alt+click sets a waypoint; Alt+click the pin removes it.",
 }
 
@@ -430,6 +449,23 @@ function ns.NavSlash(msg)
         r.nodes, r.edges, r.src))
     end
     ns.Print("elsewhere: direction only. Flights and boats: " .. cov.flights .. ".")
+  elseif cmd == "test" then
+    ns.NavTest.Slash(rest)
+  elseif cmd == "map" or cmd == "minimap" or cmd == "panel" then
+    local key = ({ map = "worldMapRoute", minimap = "minimapRoute", panel = "statusPanel" })[cmd]
+    local word = rest:lower()
+    if cmd == "panel" and word == "reset" then
+      ns.db.nav.panelPos = nil
+      if ns.StatusPanel then ns.StatusPanel.Place() end
+      ns.Print("status panel back under the minimap.")
+      return
+    end
+    if word == "on" or word == "off" then ns.db.nav[key] = (word == "on") end
+    ns.Print(format("%s: %s", ({ map = "route on the world map", minimap = "route on the minimap", panel = "status panel" })[cmd],
+      ns.db.nav[key] and "on" or "off"))
+    if ns.MapRenderer then ns.MapRenderer.Refresh() end
+    if ns.MinimapRenderer then ns.MinimapRenderer.Refresh() end
+    if ns.StatusPanel and ns.StatusPanel.frame then ns.StatusPanel.Update(N.GetStatus()) end
   elseif cmd == "debug" then
     local wp = W.GetActive()
     ns.Print(format("navigating %s, stopped %s, ticker %s, callbacks %d events", tostring(N.IsNavigating()),

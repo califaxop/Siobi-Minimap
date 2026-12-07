@@ -856,5 +856,132 @@ test("navigation follows a route: planned once, kept while you're on it, planned
   assert(next(ns.errors) == nil, "no errors caught")
 end)
 
+-- rendering and the test tools (milestone 4) -------------------------------------------------------
+MOCK.methods.SetStartPoint = function(s, p, f, x, y) s._a = { x, y } end
+MOCK.methods.SetEndPoint = function(s, p, f, x, y) s._b = { x, y } end
+
+test("minimap transform: the four corners, fixed and rotating", function()
+  local C = ns.Coords
+  local r = 150
+  -- north, west offsets -> expected right, up when fixed (NE, NW, SE, SW)
+  for _, k in ipairs({ { r, -r, 1, 1 }, { r, r, -1, 1 }, { -r, -r, 1, -1 }, { -r, r, -1, -1 } }) do
+    local x, y = C.ToMinimap(0, 0, k[1], k[2], nil, 1)
+    assert(near(x, k[3] * r) and near(y, k[4] * r), "fixed")
+    -- facing west: north is to the right, east is down
+    x, y = C.ToMinimap(0, 0, k[1], k[2], math.pi / 2, 1)
+    assert(near(x, k[1]) and near(y, k[2]), "facing west")
+    -- facing south: everything turned half round
+    x, y = C.ToMinimap(0, 0, k[1], k[2], math.pi, 1)
+    assert(near(x, -k[3] * r) and near(y, -k[4] * r), "facing south")
+  end
+end)
+
+test("route drawing: minimap lines inside the square and clear of the arrow (fixed and rotating); map lines on the canvas; pools reused", function()
+  ns.Square.applied = true
+  C_Minimap = { GetViewRadius = function() return 150 end }
+  Minimap._w, Minimap._h = 198, 198
+  MOCK.player = { map = 1429, x = 0.5, y = 0.5 }
+  local gx, gy = toMap(1429, P.Goldshire.wx, P.Goldshire.wy)
+  N.SetWaypoint(1429, gx, gy, { name = "Goldshire" })
+  local MR = ns.MinimapRenderer
+  local function check()
+    MR.Draw()
+    assert(MR.drawn > 0, "a route near you is drawn")
+    for _, l in ipairs(MR.lines.used) do
+      for _, pt in ipairs({ l._a, l._b }) do
+        assert(math.abs(pt[1]) <= 99.001 and math.abs(pt[2]) <= 99.001, "inside the square")
+        assert(pt[1] ^ 2 + pt[2] ^ 2 >= 64 - 1e-6, "clear of the player arrow")
+      end
+    end
+  end
+  check()
+  MOCK.cvars.rotateMinimap = "1"; GetPlayerFacing = function() return 1.0 end
+  check()
+  local total = #MR.lines.used + #MR.lines.free
+  MR.Draw(); MR.Draw()
+  assert(#MR.lines.used + #MR.lines.free == total, "pooled: nothing new made on a redraw")
+  MOCK.cvars.rotateMinimap = "0"; GetPlayerFacing = nil
+  -- the world map
+  local R = ns.MapRenderer
+  WorldMapFrame.mapID, WorldMapFrame.shown = 1429, true
+  R.Draw()
+  assert(R.drawn > 0 and R.lines:Count() == R.drawn)
+  for _, l in ipairs(R.lines.used) do
+    for _, pt in ipairs({ l._a, l._b }) do assert(pt[1] >= -1e-6 and pt[1] <= 1000 + 1e-6 and pt[2] <= 1e-6 and pt[2] >= -700 - 1e-6) end
+  end
+  local mtotal = #R.lines.used + #R.lines.free
+  R.Draw(); assert(#R.lines.used + #R.lines.free == mtotal)
+  -- switched off: nothing drawn
+  ns.db.nav.minimapRoute, ns.db.nav.worldMapRoute = false, false
+  MR.Draw(); R.Draw()
+  assert(MR.lines:Count() == 0 and R.lines:Count() == 0)
+  ns.db.nav.minimapRoute, ns.db.nav.worldMapRoute = true, true
+  -- direction only: never a line, on either map; a chevron or diamond and dots instead
+  local ewd = ns.Ground.regions.EWD
+  ns.Ground.regions.EWD = nil
+  N.SetWaypoint(1429, gx, gy, { name = "Goldshire" })
+  assert(N.GetRoute().conf == "DIRECTION_ONLY")
+  MR.Draw(); R.Draw()
+  assert(MR.lines:Count() == 0 and MR.marks:Count() > 0, "minimap: no line, a marker")
+  assert(R.lines:Count() == 0 and R.dots:Count() > 0, "world map: no line, dots")
+  ns.Ground.regions.EWD = ewd
+  N.ClearWaypoint()
+  MR.Draw(); R.Draw()
+  assert(MR.lines:Count() == 0 and MR.marks:Count() == 0 and R.lines:Count() == 0 and R.dots:Count() == 0, "cleared with the waypoint")
+end)
+
+test("status panel: the destination, the class and heading, the first warning ahead", function()
+  local L = ns.StatusPanel.Lines({ name = "Westfall", distance = 1240, conf = "APPROXIMATE", guidance = { text = "Head southwest" },
+    warnings = { { code = "CROSSING_UNVERIFIED", text = "Crossing not verified (water)" } } })
+  assert(L[1] == "Westfall · 1240 yd" and L[2] == "Approximate route · Head southwest" and L[3] == "! Crossing not verified (water)", table.concat(L, "|"))
+  L = ns.StatusPanel.Lines({ name = "X", distance = 50, conf = "DIRECTION_ONLY", reason = "OUTSIDE_VALIDATED_REGION", guidance = { text = "Head north" } })
+  assert(L[2] == "Direction only · Head north" and L[3] == "! Outside the validated region — no ground data", table.concat(L, "|"))
+end)
+
+test("/smm nav test: test builds only; go guides to the start, logs the walk, notes, result, report", function()
+  local T = ns.NavTest
+  T.Add()
+  PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav test list")
+  assert(table.concat(PRINTS, "\n"):find("test builds only"))
+  T.force = true
+  PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav test list")
+  assert(#PRINTS == 30 and table.concat(PRINTS, "\n"):find("EWD%-07%* Goldshire → Westbrook Garrison → Furlbrow's Pumpkin Farm"), table.concat(PRINTS, "\n"))
+  assert(table.concat(PRINTS, "\n"):find("EWD%-23 .- can't be placed"))
+  -- starts away from Goldshire: guided there first
+  MOCK.player = { map = 1429, x = 0.5, y = 0.5 }
+  local run = T.Go("07")
+  assert(run and not run.started and N.GetActiveWaypoint().name == "EWD-07: Goldshire")
+  T.Step(); assert(not run.started)
+  -- at Goldshire: the log starts and the next stop is set
+  local r = T.Find("EWD-07")
+  local sx, sy = toMap(1429, r.stops[1].x, r.stops[1].y)
+  MOCK.player = { map = 1429, x = sx, y = sy }
+  T.Step()
+  assert(run.started and N.GetActiveWaypoint().name == "EWD-07: Westbrook Garrison" and run.stop == 2)
+  assert(#run.plans >= 1 and run.plans[1].stop == 2 and run.plans[1].conf, "the plan shown is logged")
+  -- walk 100 yd west, then note a spot
+  local wx, wy = r.stops[1].x, r.stops[1].y
+  for k = 1, 5 do
+    local mx, my = toMap(1429, wx, wy + 20 * k)
+    MOCK.player = { map = 1429, x = mx, y = my }
+    T.Step()
+  end
+  assert(near(run.walked, 80, 0.5) and #run.track == 10, run.walked .. " " .. #run.track)
+  PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav test here no bridge here")
+  assert(#run.notes == 1 and run.notes[1].text == "no bridge here")
+  assert(T.Result("sideways") == nil, "outcomes are checked")
+  SlashCmdList.SIOBIMINIMAP("nav test result gaveup testing the tools")
+  assert(run.result == "gaveup" and run.resultNote == "testing the tools" and T.active == nil)
+  assert(SiobiMinimapDB.nav.validation["EWD-07"].runs[1] == run, "kept in the saved variables")
+  PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav test report")
+  assert(table.concat(PRINTS, "\n"):find("EWD%-07: %u+.- — gaveup; walked 80 yd"), table.concat(PRINTS, "\n"))
+  -- the in-game-only route needs your own end point
+  N.ClearWaypoint()
+  local _, err = T.Go("12"); assert(err and err:find("set a waypoint there first"))
+  T.force = nil
+  N.ClearWaypoint()
+  assert(next(ns.errors) == nil, "no errors caught")
+end)
+
 io.write(string.format("\n%d passed, %d failed\n", passed, failed))
 os.exit(failed == 0 and 0 or 1)
