@@ -405,7 +405,7 @@ local function PlaceQueue()
   local inset = (ns.LINE - ns.INSET) + ns.PAD                  -- map units, from the map's edge
   local k = m:GetEffectiveScale() / b:GetEffectiveScale()      -- (the eye's parent is UIParent, with its own scale)
   -- (1.2.0, the frame look: above the clock's row in that corner)
-  local lift = (Q.frameLook and ns.Look) and (ns.Look.ROW + 2) or 0
+  local lift = (Q.frameLook and ns.Look) and ns.Look.QueueLift() or 0
   b:ClearAllPoints()
   b:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", inset * k, (inset + lift) * k)
   Q.queue = "bottom left corner"

@@ -31,6 +31,7 @@ local function AtlasBox(atlas)
   if not info or not info.file then return nil end
   return info.file, info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
 end
+B.AtlasBox = AtlasBox
 
 -- the nine pieces laid out on their parent's edges; a side left open (no line, no corners, the
 -- sides running on) for a frame joined there
@@ -179,6 +180,12 @@ SiobiMinimap = {
   SetFoldSlot = function(on)
     if not (ns.Look and ns.Look.on) then return nil end
     local ok, slot = pcall(ns.Look.SetFoldSlot, on)
+    return ok and slot or nil
+  end,
+  -- (API 5, frame look) the same for its settings gear: a slot inside our top-right corner
+  SetGearSlot = function(on)
+    if not (ns.Look and ns.Look.on) then return nil end
+    local ok, slot = pcall(ns.Look.SetGearSlot, on)
     return ok and slot or nil
   end,
 }

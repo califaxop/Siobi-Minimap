@@ -1,13 +1,15 @@
 -- (1.2.0) The frame look (SiobiMinimapDB.look "frame", the default; /smm look header for 1.1.0's).
 -- The minimap as a map window in the player frame's bronze: the map fills the frame, a metal divider
 -- at the map's bottom edge (Hereabouts' sections start right under it when its list is attached).
--- Inside the border, at the top's middle, one group: the tracking button, the zone on a small dark
--- islet, the sun / moon; N in the lip above it. At the bottom left, one row: the clock, the calendar
--- (the add-on button and mail beside it, when shown), and Hereabouts' fold button when it asks for
--- the slot (SetFoldSlot). The coordinates small on the glass at the bottom right, the zoom buttons
--- over them while the cursor is on the map. Nothing of Blizzard's is reparented: frames are anchored
--- across, corrected by their effective scales, and placed again from the same hooks as the header
--- (Square.lua). The header look never runs any of this.
+-- Inside the border, against its top: one group, the tracking button, the zone's name on a pill cut
+-- from the add-on button's own art, the sun / moon (over N, which stays in the lip underneath).
+-- Along the bottom, on S's line: the add-on count, the clock, the calendar (mail beside it), and
+-- Hereabouts' fold button when it asks for the slot (SetFoldSlot) at the left; the coordinates at the
+-- right, the zoom buttons over them while the cursor is on the map. Hereabouts' gear can have a slot
+-- inside the top-right corner (SetGearSlot). The count, the clock and the coordinates share one font
+-- size (the count's). Nothing of Blizzard's is reparented: frames are anchored across, corrected by
+-- their effective scales, and placed again from the same hooks as the header (Square.lua). The
+-- header look never runs any of this.
 local _, ns = ...
 local L = {}
 ns.Look = L
@@ -19,13 +21,14 @@ local BRONZE = B.BRONZE
 local HOVER = { 1, 0.86, 0.5 }    -- the border, lit
 local TINT = 0.5                  -- how far toward it while hovered (0: no tint)
 local ROW = 18                    -- the bottom row: each button this tall (its art)
-local GAP = 4                     -- between the row's slots (the clock, the calendar's, the fold)
-local SUB_GAP = 1                 -- the add-on button and mail, beside the calendar in its slot
+local GAP = 4                     -- between the row's slots (the count, the clock, the calendar's, the fold)
+local SUB_GAP = 1                 -- mail, beside the calendar in its slot
 local S_ROOM = 28                 -- kept clear at the bottom's middle, for S
-local ISLET_H = 20                -- the zone's islet, tall; the icons beside it this tall too
-local ISLET_PAD = 8               -- the name in from the islet's ends
-local ISLET_GAP = 6               -- the icons from the islet
-local ISLET_FILL = 0.65
+local ISLET_H = 20                -- the zone's pill, tall (its art's visible box); the icons beside it too
+local ISLET_PAD = 8               -- the name in from the pill's ends
+local ISLET_GAP = 2               -- the icons against the pill
+local ISLET_FILL = 0.65           -- (no art to cut: a plain plate)
+local CORNER_ROOM = ROW + 4       -- kept clear in the top corners (Hereabouts' gear) beside the group
 local FADE = 0.15                 -- seconds for the zoom buttons to fade in (and out)
 local LEAVE = 0.25                -- the cursor gone this long before they fade (map to clock: no flicker)
 local LETTER = 9                  -- the compass letters' size
@@ -37,7 +40,6 @@ local ZONE = { 0.91, 0.77, 0.47 } -- the title's colour (Hereabouts' zone colour
 local GOLD = { 1, 0.82, 0 }       -- the coordinates'
 local ZONE_SIZE = 14              -- the zone's font size
 local COORD_SIZE = 11             -- the coordinates' font size
-local COORD_LIFT = 4              -- above the lip (the band's inner edge)
 local COORD_H = 12                -- their line, tall (the zoom buttons sit above it)
 local S_LIFT = 4                  -- S (and the lip's bottom) this much higher: clear of the divider
 L.ROW, L.TINT, L.ISLET_H = ROW, TINT, ISLET_H
@@ -188,33 +190,51 @@ local function PlaceDivider()
 end
 
 ---------------------------------------------------------------------------
--- The islet: the zone's name on a small dark plate inside the border at the top's middle, only as
--- wide as the name (a long subzone widens it until it would meet the icons, then is cut short),
--- under N's lip. Blizzard's zone button lies over it (invisible): a click opens the map, its tooltip
--- has the whole name.
+-- The pill: the zone's name on the add-on count button's own art widened (its round ends cut from
+-- it, its middle stretched), inside the border against its top, over N (which stays in the lip,
+-- underneath). Only as wide as the name; a long subzone widens it until it would meet the icons,
+-- then the name is cut short. Blizzard's zone button lies over it (invisible): a click opens the
+-- map, its tooltip has the whole name. The art is read from the button at run time (no names
+-- assumed): its atlas, else its file and coordinates; else the zone plate's (ZoneTextButton).
 ---------------------------------------------------------------------------
--- the islet's top, from the frame's top: under N and its tick (the compass's lip)
-function L.IsletTop()
-  return ns.INSET + (ns.LINE - ns.INSET) + LIP + LETTER + 1 + TICK + 1
+function L.IsletTop() return ns.LINE end
+local function ArtOf(tex, fill, from)
+  if type(tex) ~= "table" then return nil end
+  local aw, ah = Num(tex.GetWidth and tex:GetWidth()), Num(tex.GetHeight and tex:GetHeight())
+  local asp = (aw and ah) and aw / ah or 1
+  if tex.GetAtlas then
+    local ok, a = pcall(tex.GetAtlas, tex)
+    if ok and type(a) == "string" and a ~= "" then
+      local file, l, r, t, b = B.AtlasBox(a)
+      if file then return { file = file, l = l, r = r, t = t, b = b, asp = asp, fill = fill, from = from .. " (" .. a .. ")" } end
+    end
+  end
+  if tex.GetTexture then
+    local ok, file = pcall(tex.GetTexture, tex)
+    if ok and file and file ~= "" then
+      local c = { pcall(tex.GetTexCoord, tex) }
+      local l, t, b, r = 0, 0, 1, 1
+      if c[1] and type(c[9]) == "number" then l, t, b, r = c[2], c[3], c[5], c[8] end
+      return { file = file, l = l, r = r, t = t, b = b, asp = asp, fill = fill, from = from .. " (" .. tostring(file) .. ")" }
+    end
+  end
+  return nil
+end
+local function IsletArt()
+  local ac = _G.AddonCompartmentFrame
+  local art = ac and ArtOf(ac.StateTexture, 36 / 44, "AddonCompartmentFrame")
+  local zb = MinimapCluster and MinimapCluster.ZoneTextButton
+  art = art or (zb and ArtOf(zb.StateTexture, 1, "ZoneTextButton"))
+  return art
 end
 local function MakeIslet(f)
   local t = CreateFrame("Frame", "SiobiMinimapIslet", f)
-  t:SetFrameLevel(f:GetFrameLevel() + 3)
+  t:SetFrameLevel(f:GetFrameLevel() + 3)      -- (over N, our frame's own letter)
   t:SetHeight(ISLET_H)
+  t.L, t.M, t.R = t:CreateTexture(nil, "BORDER"), t:CreateTexture(nil, "BORDER"), t:CreateTexture(nil, "BORDER")
   t.fill = t:CreateTexture(nil, "BACKGROUND")
   t.fill:SetPoint("TOPLEFT", 1, -1); t.fill:SetPoint("BOTTOMRIGHT", -1, 1)
   t.fill:SetColorTexture(0.02, 0.02, 0.02, ISLET_FILL)
-  t.edges = {}
-  for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true },
-    { "TOPLEFT", "BOTTOMLEFT", false }, { "TOPRIGHT", "BOTTOMRIGHT", false } }) do
-    local x = t:CreateTexture(nil, "BORDER")
-    x:SetTexture(WHITE)
-    x:SetVertexColor(BRONZE[1], BRONZE[2], BRONZE[3], 1)
-    x:SetPoint(e[1]); x:SetPoint(e[2])
-    if e[3] then x:SetHeight(1) else x:SetWidth(1) end
-    Crisp(x)
-    t.edges[#t.edges + 1] = x
-  end
   t.text = t:CreateFontString(nil, "OVERLAY")
   local path, flags = "Fonts\\FRIZQT__.TTF", ""
   local hf = HeaderFont()
@@ -226,6 +246,31 @@ local function MakeIslet(f)
   t.text:SetTextColor(ZONE[1], ZONE[2], ZONE[3])
   t.text:SetPoint("CENTER", t, "CENTER", 0, 0)
   L.islet = t
+end
+-- the pill's art laid on its edges; the narrowest it can be (its two ends' boxes)
+local function PaintIslet(t)
+  local art = L.art or IsletArt()
+  L.art = art
+  L.artFrom = art and art.from or "none: a plain plate"
+  if not art then
+    t.L:Hide(); t.M:Hide(); t.R:Hide(); t.fill:Show()
+    return ISLET_H
+  end
+  t.fill:Hide()
+  local H = ISLET_H / art.fill                 -- the whole art, tall (its box ISLET_H)
+  local m = (H - ISLET_H) / 2                  -- its see-through margin, each side
+  local cw = art.asp * H / 2                   -- an end: half the art
+  local mid = art.l + (art.r - art.l) / 2
+  local e = (art.r - art.l) * 0.002
+  for _, x in ipairs({ t.L, t.M, t.R }) do x:SetTexture(art.file); x:Show(); x:ClearAllPoints() end
+  t.L:SetTexCoord(art.l, mid, art.t, art.b); t.L:SetSize(cw, H)
+  t.L:SetPoint("TOPLEFT", t, "TOPLEFT", -m, m)
+  t.R:SetTexCoord(mid, art.r, art.t, art.b); t.R:SetSize(cw, H)
+  t.R:SetPoint("TOPRIGHT", t, "TOPRIGHT", m, m)
+  t.M:SetTexCoord(mid - e, mid + e, art.t, art.b)
+  t.M:SetPoint("TOPLEFT", t.L, "TOPRIGHT", 0, 0)
+  t.M:SetPoint("BOTTOMRIGHT", t.R, "BOTTOMLEFT", 0, 0)
+  return 2 * (cw - m)
 end
 
 function L.UpdateZone()
@@ -239,8 +284,16 @@ function L.UpdateZone()
 end
 
 ---------------------------------------------------------------------------
--- The coordinates: Blizzard's text (it still writes it), small and gold on the map's glass at its
--- bottom right, just above the lip; no box (the zoom buttons over them, while hovered)
+-- The bottom line: S's middle (in the lip, clear of the divider). The row at the left and the
+-- coordinates at the right share it.
+---------------------------------------------------------------------------
+function L.LineY()   -- from our frame's bottom
+  return ns.INSET + (ns.LINE - ns.INSET) + LIP + LETTER / 2 + S_LIFT
+end
+
+---------------------------------------------------------------------------
+-- The coordinates: Blizzard's text (it still writes it), gold, no box, in the bottom right on the
+-- bottom line, in the count's font size (the zoom buttons over them, while hovered)
 ---------------------------------------------------------------------------
 function L.PlaceCoords()
   local f, m = B.frame, _G.Minimap
@@ -249,19 +302,22 @@ function L.PlaceCoords()
   local k = Eff(m) / REff(text)
   local lip = ns.LINE - ns.INSET
   text:ClearAllPoints()
-  text:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -(lip + ns.PAD) * k, (lip + COORD_LIFT) * k)
+  text:SetPoint("RIGHT", m, "BOTTOMRIGHT", -(lip + ns.PAD) * k, (L.LineY() - ns.INSET) * k)
   if text.SetJustifyH then text:SetJustifyH("RIGHT") end
   if text.GetFont and text.SetFont then
     local path, _, flags = text:GetFont()
-    if path then text:SetFont(path, COORD_SIZE, flags or "") end
+    local size = L.fontScreen and L.fontScreen / REff(text) or COORD_SIZE
+    if path then text:SetFont(path, size, flags or "") end
   end
   if text.SetShadowOffset then text:SetShadowOffset(1, -1); text:SetShadowColor(0, 0, 0, 1) end
   text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
   if pc.SetFrameStrata then pc:SetFrameStrata(f:GetFrameStrata() or "LOW") end
   pc:SetFrameLevel(f:GetFrameLevel() + 3)
 end
--- (Square.lua's zoom buttons) how far above the corner: over the coordinates
-function L.ZoomLift() return COORD_LIFT + COORD_H + 2 end
+-- (Square.lua) how far above their corner spot: the zoom buttons over the coordinates; the queue
+-- eye over the row
+function L.ZoomLift() return (L.LineY() - ns.INSET) + COORD_H / 2 + 2 - ((ns.LINE - ns.INSET) + ns.PAD) end
+function L.QueueLift() return (L.LineY() - ns.INSET) + ROW / 2 + 2 - ((ns.LINE - ns.INSET) + ns.PAD) end
 
 ---------------------------------------------------------------------------
 -- The buttons. Each is scaled so its own art is `tall` on screen (in our frame's units), anchored
@@ -355,24 +411,27 @@ local function Put(f, it, corner, cx, cy, s, level)
   L.chrome[#L.chrome + 1] = b
 end
 
--- the top: the tracking button, the islet, the sun / moon, centred as one group under N
+-- the top: the tracking button, the pill, the sun / moon, one group centred against the top border
+-- (2 apart), clear of the corners
 local function PlaceTop(f, fe, level)
   local t = L.islet
-  local inner = ns.OUTER - 2 * (ns.LINE + ns.PAD)
   local c = MinimapCluster
   local track = type(c.Tracking) == "table" and { b = c.Tracking, art = type(c.Tracking.Button) == "table" and c.Tracking.Button or c.Tracking, fill = 43 / 46 } or nil
   if track then Measure(track, fe, ISLET_H) end
   local diel = c.DielFrame
   local tw, dw = track and track.w or 0, diel and ISLET_H or 0
   local icons = tw + dw + (track and ISLET_GAP or 0) + (diel and ISLET_GAP or 0)
-  local most = inner - icons
-  local w = math.min((L.zoneW or 80) + 2 * ISLET_PAD, most)
+  local inner = ns.OUTER - 2 * (ns.LINE + ns.PAD + CORNER_ROOM)
+  local least = PaintIslet(t)
+  local most = math.max(least, inner - icons)
+  local w = math.max(least, math.min((L.zoneW or 80) + 2 * ISLET_PAD, most))
   t.text:SetWidth(math.max(1, w - 2 * ISLET_PAD))
   t:SetWidth(w)
   local top = L.IsletTop()
   local cy = -(top + ISLET_H / 2)
   local total = icons + w
-  local x = (ns.OUTER - total) / 2
+  local x0 = (ns.OUTER - total) / 2
+  local x = x0
   if track then
     Put(f, track, "TOPLEFT", x + tw / 2, cy, 1, level)
     x = x + tw + ISLET_GAP
@@ -392,30 +451,39 @@ local function PlaceTop(f, fe, level)
     L.chrome[#L.chrome + 1] = diel
     L.dielX = x + dw / 2
   end
-  L.topGroup = { x0 = (ns.OUTER - total) / 2, w = total, track = track }
-  -- Blizzard's zone button over the islet, its size
+  L.topGroup = { x0 = x0, w = total, track = track }
+  -- Blizzard's zone button over the pill, its size
   local zb = c.ZoneTextButton
   if zb then
     local k = Eff(t) / Eff(zb)
-    zb:SetAlpha(0)            -- (its plate and text: the islet names the zone; it stays clickable)
+    zb:SetAlpha(0)            -- (its plate and text: the pill names the zone; it stays clickable)
     zb:ClearAllPoints()
     zb:SetPoint("TOPLEFT", t, "TOPLEFT", 0, 0)
     zb:SetSize(w * k, ISLET_H * k)
     zb:SetFrameLevel(f:GetFrameLevel() + 4)
   end
+  -- Hereabouts' gear's slot: inside the top-right corner, inset like the row
+  if L.gearSlot then
+    local h = ROW
+    L.gearSlot:SetSize(h, h)
+    L.gearSlot:ClearAllPoints()
+    L.gearSlot:SetPoint("CENTER", f, "TOPRIGHT", -(ns.LINE + ns.PAD + h / 2), -(ns.LINE + ns.PAD + h / 2))
+    L.gearSlot:SetFrameLevel(level)
+    L.gearSlot:SetShown(L.gearOn and true or false)
+  end
 end
 
--- the bottom left: the clock, the calendar (the add-on button and mail beside it), the fold's slot;
--- the same gap between the three; shrunk rather than reach S
+-- the bottom left, on the bottom line: the add-on count, the clock, the calendar (mail beside it),
+-- the fold's slot; the same gap between them; shrunk rather than reach S
 local function PlaceBottom(f, fe, level)
   local slots = {}
+  local ac = Compartment()
+  if ac then Measure(ac, fe, ROW); slots[#slots + 1] = { ac } end
   local clock = _G.TimeManagerClockButton
   if clock then local it = { b = clock, clock = true }; MeasureClock(it, fe); slots[#slots + 1] = { it } end
   local cal = {}
   local gt = _G.GameTimeFrame
   if gt then local it = { b = gt, art = type(gt.StateTexture) == "table" and gt.StateTexture or gt, fill = 44 / 46 }; Measure(it, fe, ROW); cal[#cal + 1] = it end
-  local ac = Compartment()
-  if ac then Measure(ac, fe, ROW); cal[#cal + 1] = ac end
   local ind, mail = Mail()
   if mail then Measure(mail, fe, ROW); cal[#cal + 1] = mail end
   if #cal > 0 then slots[#slots + 1] = cal end
@@ -429,7 +497,7 @@ local function PlaceBottom(f, fe, level)
   local room = ns.OUTER / 2 - S_ROOM / 2 - x0
   local s = (total > room and total > 0) and room / total or 1
   L.shrink, L.rowWidth = s, total * s
-  local cy = ns.LINE + ns.PAD + ROW / 2
+  local cy = L.LineY()
   local x = x0
   L.items, L.slots = {}, slots
   for si, sl in ipairs(slots) do
@@ -450,12 +518,43 @@ local function PlaceBottom(f, fe, level)
   if ind and not mail then L.chrome[#L.chrome + 1] = ind end
 end
 
+-- one font size on screen for the count, the clock and the coordinates: the count's (its button
+-- untouched); true when the clock's changed (its button is sized to its text)
+local function SyncFonts()
+  local ac = _G.AddonCompartmentFrame
+  local at = Shown(ac) and type(ac.Text) == "table" and ac.Text or nil
+  local screen
+  if at and at.GetFont then
+    local _, size = at:GetFont()
+    if Num(size) then screen = size * REff(at) end
+  end
+  L.fontScreen = screen
+  local ticker = _G.TimeManagerClockTicker
+  if not (ticker and ticker.GetFont and ticker.SetFont) then return false end
+  local path, size, flags = ticker:GetFont()
+  if not path then return false end
+  L.tickerFont = L.tickerFont or { path, size, flags }
+  local want = screen and screen / REff(ticker) or L.tickerFont[2]   -- (no count: Blizzard's own)
+  if want and math.abs((size or 0) - want) > 0.05 then
+    ticker:SetFont(path, want, flags or "")
+    return true
+  end
+  return false
+end
+
 local function PlaceItems(f)
   local fe = Eff(f)
   local level = f:GetFrameLevel() + 4
   L.chrome = {}
   PlaceTop(f, fe, level)
+  local mark = #L.chrome
   PlaceBottom(f, fe, level)
+  if SyncFonts() then
+    for i = #L.chrome, mark + 1, -1 do L.chrome[i] = nil end
+    PlaceBottom(f, fe, level)
+    SyncFonts()
+  end
+  L.PlaceCoords()
 end
 
 function L.PlaceChrome()
@@ -478,6 +577,16 @@ function L.SetFoldSlot(on)
     L.PlaceChrome()
   end
   return on and L.slot or nil
+end
+-- (API 5) its gear's: a ROW square inside our top-right corner
+function L.SetGearSlot(on)
+  if not (L.on and L.gearSlot) then return nil end
+  on = on and true or false
+  if on ~= (L.gearOn or false) then
+    L.gearOn = on
+    L.gearSlot:SetShown(on)
+  end
+  return on and L.gearSlot or nil
 end
 
 ---------------------------------------------------------------------------
@@ -550,8 +659,7 @@ function L.Apply()
   L.rotating = Rotating() and true or false
   L.facing = nil
   L.PlaceCompass(nil)
-  L.PlaceCoords()
-  L.UpdateZone()      -- (and the buttons: the islet's width sets the top's group)
+  L.UpdateZone()      -- (and the buttons and the coordinates: the pill's width sets the top's group)
   -- the clock's text: placed again when its shape changes (12 / 24 hours)
   local ticker = _G.TimeManagerClockTicker
   if ticker and ticker.SetText and not L.tickerHooked then
@@ -578,6 +686,9 @@ function L.Start(m)
   L.slot = CreateFrame("Frame", "SiobiMinimapFoldSlot", f)
   L.slot:SetSize(ROW, ROW)
   L.slot:Hide()
+  L.gearSlot = CreateFrame("Frame", "SiobiMinimapGearSlot", f)
+  L.gearSlot:SetSize(ROW, ROW)
+  L.gearSlot:Hide()
   L.AnchorFrame()
   L.driver = CreateFrame("Frame", nil, f)
   L.driver:SetScript("OnUpdate", function(self, dt) ns.Try("look", L.Step, self, dt) end)

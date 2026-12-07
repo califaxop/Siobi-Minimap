@@ -43,6 +43,15 @@ for _, b in ipairs({ MinimapCluster.Tracking, GameTimeFrame, AddonCompartmentFra
   MinimapCluster.IndicatorFrame, MinimapCluster.ZoneTextButton, MinimapCluster.MinimapContainer }) do b._parent = MinimapCluster end
 MinimapCluster.Tracking.Button._parent = MinimapCluster.Tracking
 GameTimeFrame.StateTexture._parent = GameTimeFrame
+-- the add-on count's art (an atlas, 44 square) and its text; the clock's ticker
+MOCK.ATLAS["test-addon-box"] = { file = 4242, width = 22, height = 22, leftTexCoord = 0.25, rightTexCoord = 0.5, topTexCoord = 0.5, bottomTexCoord = 0.75 }
+AddonCompartmentFrame.StateTexture._w, AddonCompartmentFrame.StateTexture._h = 44, 44
+AddonCompartmentFrame.StateTexture.GetAtlas = function() return "test-addon-box" end
+AddonCompartmentFrame.StateTexture._parent = AddonCompartmentFrame
+AddonCompartmentFrame.Text._parent = AddonCompartmentFrame
+AddonCompartmentFrame.Text._font = { "Fonts\\ARIALN.TTF", 10, "OUTLINE" }
+TimeManagerClockTicker = obj("TimeManagerClockTicker"); TimeManagerClockTicker._parent = TimeManagerClockButton
+TimeManagerClockTicker._font = { "Fonts\\FRIZQT__.TTF", 14, "" }; TimeManagerClockTicker._text = "12:34"
 MinimapCluster.IndicatorFrame.MailFrame._parent = MinimapCluster.IndicatorFrame
 Minimap._parent = MinimapCluster.MinimapContainer
 MinimapCluster.DielFrame._parent = MinimapCluster.MinimapContainer
@@ -128,105 +137,135 @@ end)
 
 local function K(b) return b:GetEffectiveScale() / f:GetEffectiveScale() end
 
-test("the top: tracking, the zone's islet, the moon, centred as one group inside the border, under N", function()
+test("the top: tracking, the zone's pill, the moon, one group against the top border, 2 apart, over N", function()
   local t = L.islet
   assert(L.title == nil, "no plaque hanging off the top-left corner")
   local p = pt(t)
-  local top = 3 + 0.5 + 4 + 9 + 1 + 3 + 1   -- under N and its tick
-  assert(p[1] == "TOPLEFT" and p[2] == f and p[3] == "TOPLEFT" and near(p[5], -top), "islet top " .. tostring(p[5]))
-  assert(t._h == 20 and t._level == (f._level or 2) + 3)
+  assert(p[1] == "TOPLEFT" and p[2] == f and p[3] == "TOPLEFT" and near(p[5], -3.5), "against the inner top border: " .. tostring(p[5]))
+  assert(t._h == 20 and t._level == (f._level or 2) + 3, "over our frame's own letters")
   assert(t.text._text == "Durotar" and t.text._font[2] == 14 and near(t.text._color[1], 0.91) and near(t.text._color[2], 0.77))
   assert(t.text._justifyH == "CENTER" and pt(t.text)[1] == "CENTER")
-  assert(#t.edges == 4 and near(t.edges[1]._vc[1], 0.86) and t.edges[1]._h == 1, "1 px bronze edge")
+  -- the pill: the add-on count's art, its ends cut from it, its middle stretched
+  assert(L.artFrom:find("AddonCompartmentFrame") and L.artFrom:find("test%-addon%-box"), L.artFrom)
+  assert(not t.fill._shown and t.L._tex == 4242 and t.M._tex == 4242 and t.R._tex == 4242, "not a plain box")
+  local H = 20 / (36 / 44)
+  local m = (H - 20) / 2
+  assert(near(t.L._w, H / 2) and near(t.L._h, H) and near(pt(t.L)[4], -m) and near(pt(t.L)[5], m), "its round end")
+  assert(near(t.L._coords[1], 0.25) and near(t.L._coords[2], 0.375) and near(t.R._coords[1], 0.375) and near(t.R._coords[2], 0.5))
+  local m1, m2 = pt(t.M, 1), pt(t.M, 2)   -- the middle between the two ends, a sliver of the art's middle
+  assert(m1[1] == "TOPLEFT" and m1[2] == t.L and m1[3] == "TOPRIGHT" and m2[1] == "BOTTOMRIGHT" and m2[2] == t.R and m2[3] == "BOTTOMLEFT")
+  assert(near(t.M._coords[1], 0.375 - 0.25 * 0.002) and near(t.M._coords[2], 0.375 + 0.25 * 0.002))
   local w = t._w
   assert(near(w, L.zoneW + 16), "the name plus 8 each side: " .. w)
-  -- the group: tracking | 6 | islet | 6 | moon, centred on the frame
+  -- the group: tracking | 2 | pill | 2 | moon, centred
   local g = L.topGroup
   local tw = g.track.w
   assert(near(g.x0 * 2 + g.w, 265), "centred")
-  assert(near(L.isletX, g.x0 + tw + 6) and near(L.dielX - 10, L.isletX + w + 6), "6 each side")
-  local cy = -(top + 10)
+  assert(near(L.isletX, g.x0 + tw + 2) and near(L.dielX - 10, L.isletX + w + 2), "2 each side")
+  local cy = -(3.5 + 10)
   local tb = MinimapCluster.Tracking
   local tp = pt(tb)
-  assert(tp[1] == "CENTER" and tp[2] == f and tp[3] == "TOPLEFT" and near(tp[5] * K(tb), cy) and near(tp[4] * K(tb), g.x0 + tw / 2))
-  assert(near(23 * K(tb.Button), 20 / (43 / 46)), "tracking art the islet's height")
+  assert(tp[1] == "CENTER" and tp[2] == f and near(tp[5] * K(tb), cy) and near(tp[4] * K(tb), g.x0 + tw / 2), "tracking on the pill's middle")
+  assert(near(23 * K(tb.Button), 20 / (43 / 46)))
   local d = MinimapCluster.DielFrame
   assert(near(42 * K(d), 20) and near(pt(d)[5] * K(d), cy) and near(pt(d)[4] * K(d), L.dielX))
-  -- N above it, centred, clear of the name
+  -- N left where it is, under the pill
   local N = L.compass[1]
-  assert(N.name == "N" and pt(N.text)[4] == 0 and (129.5 - pt(N.tick)[5]) + 3 + 1.5 < top, "N and its tick above the islet")
-  -- full alpha, at rest too
+  assert(pt(N.text)[4] == 0 and near(pt(N.text)[5], 120.5), "N unmoved")
+  local nTop = 3 + (129.5 - 120.5)
+  assert(nTop > 3.5 and nTop < 23.5 and L.isletX < 132.5 and L.isletX + w > 132.5, "the pill covers N")
   Run(0.5)
   assert(tb._alpha == 1 and d._alpha == 1 and (t._alpha or 1) == 1)
-  -- Blizzard's zone button over the islet, invisible, clickable (its tooltip has the whole name)
   local z = MinimapCluster.ZoneTextButton
   assert(pt(z)[2] == t and z._alpha == 0 and z._level == (f._level or 2) + 4 and near(z._w, w))
-  -- a long subzone: the islet widens until it meets the icons' room, then the name is cut short
+  -- a long subzone: the pill widens until the group meets the corners' room, then the name is cut
   t.text.GetStringWidth = function() return 400 end
   MOCK.zone = "The Very Long Name Of A Subzone In Durotar"; MOCK.Fire("ZONE_CHANGED")
-  assert(t.text._text == MOCK.zone)
-  assert(near(L.topGroup.x0, 3.5 + 4) and near(L.topGroup.w, 265 - 2 * 7.5), "the group fills the inside: " .. L.topGroup.x0)
+  assert(near(L.topGroup.x0, 3.5 + 4 + 22) and near(L.topGroup.w, 265 - 2 * 29.5), "clear of the corners: " .. L.topGroup.x0)
   assert(near(t.text._w, t._w - 16))
   t.text.GetStringWidth = nil
   MOCK.zone = "Durotar"; MOCK.Fire("ZONE_CHANGED")
   assert(near(t._w, w))
+  -- no art on the add-on button: the zone plate's
+  local ga = AddonCompartmentFrame.StateTexture.GetAtlas
+  AddonCompartmentFrame.StateTexture.GetAtlas = nil
+  MinimapCluster.ZoneTextButton.StateTexture.GetAtlas = function() return "test-addon-box" end
+  L.art = nil; L.PlaceChrome()
+  assert(L.artFrom:find("ZoneTextButton") and t.L._shown, L.artFrom)
+  AddonCompartmentFrame.StateTexture.GetAtlas = ga; MinimapCluster.ZoneTextButton.StateTexture.GetAtlas = nil
+  L.art = nil; L.PlaceChrome()
+  assert(L.artFrom:find("AddonCompartmentFrame"))
 end)
 
-test("the coordinates: Blizzard's text on the map's glass, bottom right, above the lip, 11, gold, no box", function()
+test("Hereabouts' gear: a slot inside our top-right corner, inset like the row, clear of the moon", function()
+  local g = SiobiMinimap.SetGearSlot(true)
+  assert(g == L.gearSlot and g._shown and near(g._w, 18))
+  local p = pt(g)
+  assert(p[1] == "CENTER" and p[2] == f and p[3] == "TOPRIGHT" and near(p[4], -(7.5 + 9)) and near(p[5], -(7.5 + 9)))
+  assert(L.dielX + 10 < 265 - 7.5 - 18, "clear of the moon")
+  assert(SiobiMinimap.SetGearSlot(false) == nil and not g._shown)
+end)
+
+test("the coordinates: gold, no box, bottom right on the bottom line (S's middle), in the count's size", function()
   local pc = MinimapCluster.MinimapContainer.PlayerCoords
   local text = pc.CoordText
   local c = pt(text)
-  assert(c[1] == "BOTTOMRIGHT" and c[2] == Minimap and c[3] == "BOTTOMRIGHT")
-  assert(near(c[4], -(0.5 + 4)) and near(c[5], 0.5 + 4), c[4] .. ", " .. c[5])
-  assert(text._justifyH == "RIGHT")
-  assert(text._color[1] == 1 and near(text._color[2], 0.82))
-  assert(text._font[2] == 11, "smaller than the zone")
+  assert(c[1] == "RIGHT" and c[2] == Minimap and c[3] == "BOTTOMRIGHT")
+  assert(near(c[4], -(0.5 + 4)) and near(c[5], 16 - 3), c[4] .. ", " .. c[5])
+  assert(text._justifyH == "RIGHT" and text._color[1] == 1 and near(text._color[2], 0.82))
+  assert(L.fontScreen and near(text._font[2] * text:GetEffectiveScale(), L.fontScreen), "the count's size on screen")
   assert(pc._level == (f._level or 2) + 3)
 end)
 
-test("the bottom left: the clock, the calendar, 4 apart, each 18 tall, clear of W and S", function()
+test("the bottom left: the add-on count, the clock, the calendar, 4 apart, 18 tall, on S's line; one font size", function()
   local sl = L.slots
-  assert(#sl == 2 and sl[1][1].b == TimeManagerClockButton and sl[2][1].b == GameTimeFrame, "clock, calendar (no fold slot asked for)")
-  assert(sl[2][2] and sl[2][2].b == AddonCompartmentFrame and #sl[2] == 2, "the add-on count in the calendar's slot")
-  assert(near(sl[1].x, 3.5 + 4), "inset by the band and PAD")
-  assert(near(sl[2].x, sl[1].x + sl[1].w + 4), "4 apart")
-  assert(near(sl[2][2].x, sl[2][1].x + sl[2][1].wPlaced + 1), "immediately beside the calendar")
+  assert(#sl == 3 and sl[1][1].b == AddonCompartmentFrame and sl[2][1].b == TimeManagerClockButton and sl[3][1].b == GameTimeFrame, "count, clock, calendar")
+  assert(near(sl[1].x, 3.5 + 4))
+  assert(near(sl[2].x, sl[1].x + sl[1].w + 4) and near(sl[3].x, sl[2].x + sl[2].w + 4), "4 apart")
+  local S = L.compass[3]
+  assert(S.name == "S" and near(pt(S.text)[5], -(129.5 - 16 + 3)) and near(L.LineY(), 16), "S's middle: " .. L.LineY())
   for _, it in ipairs(L.items) do
     local p = pt(it.b)
-    assert(p[1] == "CENTER" and p[2] == f and p[3] == "BOTTOMLEFT" and near(p[5] * K(it.b) + (it.dy or 0) * K(it.b), 3.5 + 4 + 9), "on the row's middle")
+    assert(p[1] == "CENTER" and p[2] == f and p[3] == "BOTTOMLEFT" and near(p[5] * K(it.b) + (it.dy or 0) * K(it.b), 16), "on the line")
   end
   assert(near(23 * K(GameTimeFrame), 18 / (44 / 46)), "calendar art 18")
   assert(near(TimeManagerClockButton._h * K(TimeManagerClockButton), 18), "clock 18")
   assert(L.rowEnd <= 265 / 2 - 14 + 1e-9, "S's room kept: " .. L.rowEnd)
+  -- one size on screen: the count's (its button's own font left as it was)
+  local acT = AddonCompartmentFrame.Text
+  assert(acT._font[2] == 10 and near(L.fontScreen, 10 * acT:GetEffectiveScale()), "the count's, untouched")
+  assert(near(TimeManagerClockTicker._font[2] * TimeManagerClockTicker:GetEffectiveScale(), L.fontScreen), "the clock's")
+  local ct = MinimapCluster.MinimapContainer.PlayerCoords.CoordText
+  assert(near(ct._font[2] * ct:GetEffectiveScale(), L.fontScreen), "the coordinates'")
   Run(0.5)
   assert(GameTimeFrame._alpha == 1 and TimeManagerClockButton._alpha == 1 and AddonCompartmentFrame._alpha == 1, "full alpha at rest")
   -- the queue eye (when queued) above the row, not on it
   QueueStatusButton = obj("QueueStatusButton"); QueueStatusButton.IsInDefaultPosition = function() return true end
   ns.Square.PlaceQueue()
-  assert(near(pt(QueueStatusButton)[5], 4.5 + 18 + 2))
+  assert(near(pt(QueueStatusButton)[5], 16 - 3 + 9 + 2), tostring(pt(QueueStatusButton)[5]))
   QueueStatusButton = nil
   -- placed again: the same (scales measured, not compounded)
-  local s1 = GameTimeFrame._scale
+  local s1, f1 = GameTimeFrame._scale, TimeManagerClockTicker._font[2]
   MinimapCluster:UpdateMinimapConfig(); L.PlaceChrome(); L.PlaceChrome()
-  assert(near(GameTimeFrame._scale, s1))
+  assert(near(GameTimeFrame._scale, s1) and near(TimeManagerClockTicker._font[2], f1))
 end)
 
-test("Hereabouts' fold: a third slot after the calendar's, 4 apart, 18 square; given back, the row closes up", function()
+test("Hereabouts' fold: a slot after the calendar's, 4 apart, 18 square; given back, the row closes up", function()
   local slot = SiobiMinimap.SetFoldSlot(true)
-  assert(slot == L.slot and slot._shown and #L.slots == 3)
-  local s3 = L.slots[3]
-  assert(near(s3.x, L.slots[2].x + L.slots[2].w + 4) and near(slot._w, 18) and near(slot._h, 18))
+  assert(slot == L.slot and slot._shown and #L.slots == 4)
+  local s4 = L.slots[4]
+  assert(near(s4.x, L.slots[3].x + L.slots[3].w + 4) and near(slot._w, 18) and near(slot._h, 18))
   local p = pt(slot)
-  assert(p[1] == "CENTER" and p[2] == f and p[3] == "BOTTOMLEFT" and near(p[4], s3.x + 9) and near(p[5], 16.5))
+  assert(p[1] == "CENTER" and p[2] == f and p[3] == "BOTTOMLEFT" and near(p[4], s4.x + 9) and near(p[5], 16))
   assert(SiobiMinimap.SetFoldSlot(true) == slot, "asked again: the same")
-  assert(SiobiMinimap.SetFoldSlot(false) == nil and not slot._shown and #L.slots == 2)
+  assert(SiobiMinimap.SetFoldSlot(false) == nil and not slot._shown and #L.slots == 3)
 end)
 
-test("mail: beside the calendar in its slot while there's mail (not a slot of its own); too wide, the row shrinks before S", function()
+test("mail: beside the calendar in its slot while there's mail; too wide, the row shrinks before S", function()
   local mail = MinimapCluster.IndicatorFrame.MailFrame
   mail._shown = true
   L.PlaceChrome()
-  assert(#L.slots == 2 and #L.slots[2] == 3 and L.slots[2][3].b == MinimapCluster.IndicatorFrame)
+  assert(#L.slots == 3 and #L.slots[3] == 2 and L.slots[3][2].b == MinimapCluster.IndicatorFrame)
   SiobiMinimap.SetFoldSlot(true)
   GameTimeFrame.StateTexture._w = 120
   L.PlaceChrome()
@@ -234,7 +273,7 @@ test("mail: beside the calendar in its slot while there's mail (not a slot of it
   GameTimeFrame.StateTexture._w = 23
   mail._shown = false
   SiobiMinimap.SetFoldSlot(false)
-  assert(#L.slots[2] == 2 and L.shrink == 1)
+  assert(#L.slots[3] == 1 and L.shrink == 1)
 end)
 
 test("hover: only the zoom buttons come and go (with a short delay); the border a touch warmer; nothing dims", function()
@@ -249,7 +288,6 @@ test("hover: only the zoom buttons come and go (with a short delay); the border 
   Run(0.1)
   assert(zin._shown and zout._shown and near(zin._alpha, 1) and GameTimeFrame._alpha == 1)
   assert(near(B.border.pieces.T._vc[2], 1 - 0.14 * 0.5) and near(B.border.pieces.T._vc[3], 1 - 0.5 * 0.5), "the border a touch warmer")
-  -- from the map onto the clock: Blizzard hides the zoom buttons as it leaves the map; shown again
   Minimap._over = false; TimeManagerClockButton._over = true
   Minimap:OnLeave()
   Run(0.02)
@@ -267,8 +305,8 @@ test("zoom: + over - in the map's bottom right, over the coordinates (not on the
   local edge = 259 / 2 - 0.5 - 4
   assert(near(p[4], edge - 17 / 2))
   local bottom = p[5] - 9 / 2
-  local coordTop = -259 / 2 + 0.5 + 4 + 12
-  assert(bottom >= coordTop + 1e-9 and near(bottom, -edge + 18), "above the coordinates: " .. bottom)
+  local coordTop = -259 / 2 + (16 - 3) + 12 / 2
+  assert(near(bottom, coordTop + 2), "just above the coordinates: " .. bottom)
   assert(L.wheel and Minimap._scripts.OnMouseWheel)
   Minimap._scripts.OnMouseWheel(Minimap, 1); Minimap._scripts.OnMouseWheel(Minimap, 1); Minimap._scripts.OnMouseWheel(Minimap, -1)
   assert(MOCK.zoomed == 1)
@@ -278,7 +316,7 @@ test("for Hereabouts (API 5): joined below, the frame stays square; no SetNamepl
   assert(SiobiMinimap.SetNameplate == nil)
   SiobiMinimap.SetJoinedBelow(true)
   assert(L.Extra() == 0 and near(pt(f, 2)[5], -3) and near(MinimapCluster._h, 265))
-  assert(pt(L.islet)[2] == f, "the islet stays inside our frame")
+  assert(pt(L.islet)[2] == f, "the pill stays inside our frame")
   SiobiMinimap.SetJoinedBelow(false)
   assert(near(pt(f, 2)[5], -3))
   assert(next(ns.errors) == nil, "no errors caught")
