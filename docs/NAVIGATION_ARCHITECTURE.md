@@ -59,7 +59,7 @@ New files, in load order (after the existing four):
 | `WorldData.lua` | Loads the data files into one indexed graph (nodes by ID, outgoing edges, spatial buckets per continent). Validates the schema at load and counts problems for the probe. | Data, Coords |
 | `Waypoint.lua` | Waypoint objects, the active destination, saved and named waypoints, persistence, map-click creation. | Coords, Core |
 | `Transport.lua` | Availability of flight and transport edges for this character: discovery, faction, the flight master's live route list, learned timings, manual confirmation state. | WorldData |
-| `GroundRouting.lua` | Connects arbitrary points (player, destination) into the graph: the computed ground network (§5.5), Approximate attachments, and direct-bearing links where nothing better exists. | WorldData, Coords |
+| `GroundRouting.lua` | Connects arbitrary points (player, destination) into the graph: the computed ground network (§5.5), Approximate attachments, and `DIRECTION_ONLY` links where nothing better exists. Attaches warnings; computes the compass guidance. | WorldData, Coords |
 | `RouteEngine.lua` | Dijkstra over time costs with availability filters. Best available route, plus the best route needing an unlock. Pure: graph in, route out. | — (data passed in) |
 | `Navigation.lua` | Lifecycle (Start / Stop), the active route, step progression, deviation and recalculation policy, throttled position tracking, the callback registry, the public API. | everything above |
 | `MapRenderer.lua` | World map: data provider, pins, route lines. | Navigation (read-only) |
@@ -153,7 +153,8 @@ Two dynamic nodes are added per query: **START** (the player) and **GOAL** (the 
 - **Attachment** uses the computed ground network (§5.5) when the point lies on or near it: the
   path from the point to the nearest network vertex is computed the same way and is
   **Approximate**.
-- **Where no network reaches** (gaps, Forever zones not yet processed): a **direct-bearing** link
+- **Where no network reaches** (gaps, regions not yet approved at the validation gate): a
+  **`DIRECTION_ONLY`** link
   with a cost estimate (distance ÷ speed × detour factor). It lets the engine compare options,
   but it is drawn and named only as a **direction**, never as a path (§5.5, §7).
 - **START to GOAL directly** (same continent) is considered the same way, so short trips stay
@@ -200,7 +201,7 @@ Two dynamic nodes are added per query: **START** (the player) and **GOAL** (the 
 
 | Mode | Default source | Upgrade path |
 |---|---|---|
-| Walk / ground | computed path length ÷ the player's current speed (`GetUnitSpeed`). Direct-bearing links: straight distance × detour factor (configurable, default 1.4) ÷ speed | Verified walks carry measured seconds |
+| Walk / ground | computed path length ÷ the player's current speed (`GetUnitSpeed`). `DIRECTION_ONLY` links: straight distance × detour factor (configurable, default 1.4) ÷ speed | Verified walks carry measured seconds |
 | Flight | flight-path length from the client's own flight geometry ÷ an **assumed taxi speed** + an assumed take-off/landing overhead | **Calibration**: one measured flight fixes the speed for all flights (still labelled *estimated*, "calibrated from N flights"). **Measured** per path once that path is flown |
 | Boat / zeppelin / airship | path length ÷ an assumed transport speed. Wait: an **assumed average wait** per mode (configurable), because schedules are unknowable | Calibrated by any measured voyage. Measured per route once sailed |
 
@@ -221,19 +222,27 @@ between flying and walking do, and that is why measuring a single flight improve
 Learned timings are stored account-wide (`SiobiMinimapDB.nav.learned`) per edge: estimate, mean
 measured seconds, count, last date, source.
 
-### 5.5 Ground navigation: three explicit states
+### 5.5 Ground navigation: three explicit classes
+
+**Validation gate:** see `NAVIGATION_VALIDATION.md`. Ground routing is built and validated in one
+region first (Elwynn, Westfall, Duskwood), and goes no further until you approve. Classes are the
+constants `VERIFIED` / `APPROXIMATE` / `DIRECTION_ONLY`. Segments carry named warnings ("Crossing
+not verified"). The engine never fails outright: it falls back to `DIRECTION_ONLY` with a compass
+heading.
 
 | State | Meaning | Source | How it is shown |
 |---|---|---|---|
-| **Verified** | A recorded traversable route | A player walk (`Recorder`), or a computed path that a player has since confirmed | Solid bronze line. "Route (verified)" |
-| **Approximate** | An estimated route over terrain known to be walkable, possibly incomplete | **Computed offline from Forever's terrain** (below), optionally supported by Questie patrol paths at runtime | Lighter bronze line. "Approximate route" |
-| **Direct bearing** | Directional guidance only. **Not a path** | Nothing better exists between these points | No line along the ground: an arrow or chevron toward the target, a different colour, the label "Direction only — no known path" |
+| **`VERIFIED`** | A traversable route, confirmed | A recorded traversal, explicitly approved (never automatic). The client has no trustworthy ground-road geometry, so at the start there are none | Solid bronze line. "Route (verified)" |
+| **`APPROXIMATE`** | Computed from terrain data, not confirmed traversable. Carries warnings at water crossings, structures, steep ground and zone transitions | **Computed offline from Forever's terrain** (below), optionally supported by Questie patrol paths at runtime | Lighter bronze line, "Approximate", warning markers |
+| **`DIRECTION_ONLY`** | Directional guidance only. **Not a path** | Nothing better exists between these points | No line along the ground: an arrow or chevron toward the target, a different colour, the label "Direction only — no known path" and a compass heading ("Head southwest") |
 
 **Computed ground network** (Claude, offline, `tools/gen_ground.py`):
 
 1. Download each continent's terrain tiles (heights, water) from the Forever build.
 2. Build a coarse walkability grid (about 8–17 yd cells): the slope limit, deep water as swim-only
-   (higher cost), map edges blocked.
+   (higher cost), map edges blocked, and **structure footprints blocked** (structure placements with
+   bounding boxes are in Forever's terrain object files). Record per-cell flags for water, structure,
+   near-limit slope and area ID, so warnings can be attached (VALIDATION §3).
 3. Choose anchor points from client data: the 372 named places (`AreaPOI`), flight masters,
    transport docks, dungeon entrances, and **zone-border crossings** (cells on a zone boundary that
    are walkable on both sides, from `UiMapAssignment`).
@@ -243,18 +252,19 @@ measured seconds, count, last date, source.
 
 **Known limits, documented and shown in diagnostics:**
 
-- **Buildings, bridges, caves and city interiors aren't in the heightmap** (they're WMO objects).
-  Cities and gorges with bridges may route oddly or not at all. They are flagged per zone until a
-  later pass adds those objects, or until a player verifies a specific crossing.
+- **Structures are known only as bounding boxes**, not as walkable floors. So paths go around
+  buildings and walls, and never through bridges: a structure over water is **not assumed to be a
+  bridge**. Water crossings carry "Crossing not verified". Destinations inside structures or
+  caves get a `DIRECTION_ONLY` last leg ("entrance unknown").
 - **Trees, fences and small props aren't modelled.**
 - **The result is a plausible walkable route, not "the road".** It is labelled **Approximate**
   and is never called optimal or a road.
 - **Forever's new zones are included** (same process), with the same limits.
 
-**Feasibility.** Fetching one terrain tile from this build worked (1 of 736 Eastern Kingdoms tiles;
-its heights and water are present). Processing whole continents, and how well the result matches
+**Feasibility.** Fetching one terrain tile and its object file from this build worked (1 of 736 Eastern Kingdoms tiles;
+its heights and water are present, and its object file lists 8 structure placements with sizes). Processing whole continents, and how well the result matches
 the real roads, is unproven: it is milestone M3's first spike, with a go/no-go. If it fails, ground
-routing falls back to anchors + direct bearing (every leg labelled), and the system is still useful
+routing falls back to anchors + `DIRECTION_ONLY` (every leg labelled), and the system is still useful
 for flights and transports.
 
 ## 6. Navigation lifecycle
@@ -350,7 +360,8 @@ Further rules:
   | Verified route | Bronze `{0.86, 0.66, 0.36}` (Border.BRONZE), 2-unit lines at 80% alpha |
   | Approximate route | The same bronze, lighter: 50% alpha, 1.5 units |
   | Transport | Dashed |
-  | Direct bearing | **No ground line.** A chevron arrow at the minimap's edge (pointing toward the target) and a dotted pale-blue tick mark on the world map from you toward the target. Labelled "Direction only". It is visually distinct, so it is never mistaken for a route. |
+  | `DIRECTION_ONLY` | **No ground line.** A chevron arrow at the minimap's edge (pointing toward the target) and a dotted pale-blue tick mark on the world map from you toward the target. Labelled "Direction only". It is visually distinct, so it is never mistaken for a route. |
+  | Warnings | A small "!" marker at the spot on the world map; listed in the status line ("Crossing not verified") |
 
 ## 7a. Coverage (diagnostics: `/smm nav coverage`)
 
@@ -403,7 +414,10 @@ N.SetWaypointFromQuest(questID, opts)  -- only if C_QuestLog.GetNextWaypoint wor
                                        -- else nil, "unsupported" (Hereabouts passes coordinates instead)
 N.ClearWaypoint()
 N.GetActiveWaypoint()                  -- copy of the waypoint table or nil
-N.GetRoute()                           -- copy of the route (steps, totals, status) or nil
+N.GetRoute()                           -- copy of the route or nil: steps, totals, status, and per ground
+                                       -- segment: conf (N.CONF.*), warnings, plus route.conf (weakest)
+                                       -- and route.guidance = { compass = "southwest", text = "Head southwest" }
+N.CONF                                 -- { VERIFIED, APPROXIMATE, DIRECTION_ONLY } (read-only)
 N.Start() / N.Stop() / N.IsNavigating()
 N.RegisterCallback(event, fn, owner)   -- events: "WAYPOINT_CHANGED", "ROUTE_CHANGED",
 N.UnregisterCallback(event, owner)     --   "STEP_CHANGED", "ARRIVED", "STOPPED", "STATUS"
@@ -433,6 +447,8 @@ The `/smm nav` subcommands:
 - `/smm nav coverage [zone]`: the four coverage measures (§7a).
 - `/smm nav boarded` / `arrived` / `missed`: the transport confirmations, also as buttons.
 - `/smm nav record …`: verification tools.
+- `/smm nav test list | go <ID> | here <note> | result <outcome> [note] | report`: regional
+  traversal validation (test builds only; VALIDATION §6B).
 - `/smm probe nav`: the API probe (audit §B.10).
 
 The plain `/smm probe` also gains a short navigation section (counts, status). Existing subcommands
@@ -478,7 +494,8 @@ are unchanged.
 | View radius ≠ half the square | Calibrate once with the probe (factor stored per client build). |
 | Pins taint in combat | Defer pin work to out of combat. No protected calls. |
 | Transport data present in the client but not running on the server | Approximate until seen. Manual confirmation. "Report wrong route" in `/smm nav debug` output. |
-| Computed ground routes poor in cities, at bridges and in caves (no building data) | Flagged per zone in coverage. Direct bearing there, labelled. A later pass adds building collision, or a player verifies a specific crossing. |
-| Terrain processing fails or is too costly | Go/no-go at the M3 spike. Fallback: anchors + direct bearing. Flights and transports are unaffected. |
+| Computed ground routes poor in cities, at bridges and in caves | Structure footprints blocked; named warnings; `DIRECTION_ONLY` into structures and caves. Validation gate on one region before any expansion (VALIDATION). |
+| A plausible computed path looks trustworthy but isn't walkable (false confidence) | Never `VERIFIED` without an approved traversal. An independent offline obstacle check must find zero unwarned hits. Traversal sample scored for false confidence. |
+| Terrain processing fails or is too costly | Go/no-go at the regional validation gate. Fallback: anchors + `DIRECTION_ONLY`. Flights and transports are unaffected. |
 | Assumed speeds and waits are wrong | Always shown as estimates. One measured flight or voyage calibrates all the others. |
 | Graph coverage thin in some zones | Coverage diagnostics say so. Labelled direction-only fallback. Coverage grows by data only (M7). |

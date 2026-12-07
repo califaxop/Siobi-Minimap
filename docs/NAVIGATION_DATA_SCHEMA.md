@@ -76,7 +76,9 @@ N{ id = "taxi:23",                 -- namespaced: taxi:<TaxiNodes.ID>, poi:<Area
 ```lua
 E{ id = "fl:23>25", from = "taxi:23", to = "taxi:25",
    mode = "flight",                -- walk | ground | flight | boat | zeppelin | airship | tram | transport (mode unknown) | portal
-   ground = nil,                   -- for mode ground/walk: "verified" | "approximate"   (direct bearing is never an edge in data)
+   ground = nil,                   -- for mode ground/walk: "VERIFIED" | "APPROXIMATE"   (DIRECTION_ONLY is never an edge in data)
+   warnings = nil,                 -- ground only: { {code="CROSSING_UNVERIFIED", at=<polyline index>, severity="caution"|"break"}, ... }
+   region = nil,                   -- ground only: validation region ID ("EWD"); only approved regions are generated
    name = nil,                     -- e.g. "Zeppelin to Grom'gol"; only from a client name or an observation
    length = 2140.5,                -- yards along the geometry (flights, transports, ground polylines)
    geom = "tp:6",                  -- polyline ref (TaxiPaths/Ground files) or inline points
@@ -208,7 +210,10 @@ SiobiMinimapDB.nav = {
   notify = { arrive = true, step = true, sound = false },
   saved = { [id] = waypoint, ... },
   learned = { ["fl:23>25"] = { s = 312.4, n = 3, last = "2026-12-07" }, ... },   -- measured times
-  verified = { ["poi:12"] = { date = "2026-12-07" }, ... },                      -- player confirmations (optional)
+  verified = { ["poi:12"] = { date = "2026-12-07" }, ... },                      -- player confirmations (optional; candidates only for ground)
+  validation = { EWD = { ["EWD-07"] = { outcome = "reached", walked = 812, routeLen = 760, maxOff = 22,
+                 offSec = 0, marks = { {c, wx, wy, note} }, conf = "APPROXIMATE", warnings = {...},
+                 date = "…", build = 71309 } } },                                -- test builds only
   recorded = { ... },                                                           -- optional Recorder output, exportable
 }
 ```
@@ -224,5 +229,7 @@ SiobiMinimapCharDB.nav = {
 
 - Deep defaults go into `nav` only. The existing top-level keys are untouched.
 - Static data is never copied into SavedVariables.
-- `learned`, `verified` and `recorded` are small. Optional merging into `Data/Overrides.lua` happens
+- Ground segments become `VERIFIED` only through `Data/Overrides.lua` entries approved at a gate
+  review (VALIDATION §6), never from SavedVariables alone.
+- `learned`, `verified`, `recorded` and `validation` are small. Optional merging into `Data/Overrides.lua` happens
   when you send them for a release.

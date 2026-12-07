@@ -41,11 +41,13 @@ them is a data-collection survey.
 
 | ID | Test | Status |
 |---|---|---|
-| Q1 | A route through computed ground segments is drawn as **Approximate** (lighter line) and named so | Not run |
-| Q2 | Where no ground data exists, only the **direction-only** indicator shows (no line along the ground; "Direction only — no known path") | Not run |
+| Q1 | A route through computed ground segments is drawn as **`APPROXIMATE`** (lighter line) and named so, with warning markers | Not run |
+| Q2 | Where no ground data exists, only the **`DIRECTION_ONLY`** indicator shows (no line along the ground; "Direction only — no known path"; "Head southwest") | Not run |
 | Q3 | A verified segment (after an optional verification) is drawn solid and named "verified" | Not run |
 | Q4 | The status line summarises step quality ("3 of 5 steps verified · times estimated") | Not run |
 | Q5 | No screen anywhere says "optimal", "road" or "exact time" for estimated data | Not run |
+| Q7 | Across an unknown crossing the status reads: destination · "Ground route: Approximate" · "Next guidance: Head …" · "Warning: Crossing not verified" | Not run |
+| Q8 | Nothing becomes `VERIFIED` without an explicitly approved traversal | Not run (offline + in game) |
 | Q6 | An `unverified` edge (for example an unnamed Forever transport) never appears in a route | Not run (offline + in game) |
 
 ## 3. World map
@@ -76,7 +78,8 @@ them is a data-collection survey.
 |---|---|---|
 | G1 | Short trip in your current zone | Not run |
 | G2 | Inter-zone trip through a computed zone crossing | Not run |
-| G3 | A city or bridge area flagged in coverage → direction only there, labelled | Not run |
+| G3 | A destination inside a structure or cave → last leg `DIRECTION_ONLY`, "entrance unknown" | Not run |
+| G6 | Outside region EWD (before approval): every ground leg `DIRECTION_ONLY` + "Outside validated region" | Not run |
 | G4 | Walking off route → recalculation within ~10 s | Not run |
 | G5 | Destination changed mid-route → new route | Not run |
 
@@ -116,15 +119,44 @@ them is a data-collection survey.
 | C7 | Other minimap addon: minimap renderer off, world map fine | Not run |
 | C8 | `/smm errors` empty after a session | Not run |
 
+## 8a. Regional validation gate — EWD (details: `NAVIGATION_VALIDATION.md`)
+
+Offline, all 30 catalogue routes (EWD-01 … EWD-30):
+
+| ID | Test | Status |
+|---|---|---|
+| V1 | Every route returns guidance (0 hard failures) | Not run |
+| V2 | Independent obstacle check: 0 unwarned hits | Not run |
+| V3 | Overlays: geometry sits on the map art; crossings on computed border cells | Not run |
+| V4 | Report generated, with geographic, route-data and traversal measures kept apart | Not run |
+
+Traversal sample (player; `/smm nav test go <ID>` → `result …`):
+
+| Route | Shown class / warnings | Outcome | Verdict | Status |
+|---|---|---|---|---|
+| EWD-07 Goldshire → Westbrook Garrison → Furlbrow's Pumpkin Farm | — | — | — | Not run |
+| EWD-08 Goldshire → Darkshire | — | — | — | Not run |
+| EWD-05 Goldshire → Stormwind, Elwynn flight master | — | — | — | Not run |
+| EWD-17 Sentinel Hill → Raven Hill | — | — | — | Not run |
+| EWD-20 Goldshire → Jasperlode Mine | — | — | — | Not run |
+| EWD-11 Northshire Abbey → Goldshire | — | — | — | Not run |
+| EWD-15 Twilight Grove → Brightwood Grove | — | — | — | Not run |
+| EWD-26 Sentinel Hill → Gold Coast Quarry | — | — | — | Not run |
+
+Screenshots (player): world map and minimap, fixed and rotating, of one route per class, plus EWD-07
+and EWD-08. **Status: Not run.** A screenshot is never counted as traversal.
+
 ## 9. Offline suites
 
 | Suite | Milestone | Status |
 |---|---|---|
 | Coordinate transforms (vs UiMapAssignment; minimap four corners × two modes) | M2 / M4 | Not run |
 | Waypoint CRUD and persistence | M2 | Not run |
-| Generated data integrity (sources, IDs, ends; no direct-bearing edges in data) | M3 | Not run |
+| Generated data integrity (sources, IDs, ends; no `DIRECTION_ONLY` edges or geometry in data; no ground data outside approved regions) | M3 | Not run |
 | Dijkstra and availability (unverified never routed) | M3 | Not run |
-| Ground states and labels (verified / approximate / bearing) | M3 / M4 | Not run |
+| Ground classes and labels (`VERIFIED` / `APPROXIMATE` / `DIRECTION_ONLY`); route class = weakest segment; guidance always returned | M3 / M4 | Not run |
+| Independent obstacle check (every water / structure / steep hit on a path has its warning) | M3 / Gate | Not run |
+| Renderer: no `Line` regions for `DIRECTION_ONLY` | M4 | Not run |
 | Transport state machine (all transitions, never auto-boarded) | M5 | Not run |
 | Time records (estimate / calibrated / measured display) | M5 | Not run |
 | Coverage computation | M3 | Not run |
