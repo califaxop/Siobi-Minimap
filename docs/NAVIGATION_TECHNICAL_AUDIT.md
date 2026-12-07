@@ -452,6 +452,27 @@ six-car sets). Their cycle times are explicit (`TimeIndex` in ms).
 Each item in §B is **Documented / Used-by-Blizzard** today. It moves to **Verified on Forever**
 only after you report the probe's result from the game.
 
+### B.10a Probe results (in game, 2026-12-07, build 71309, Orgrimmar, test0)
+
+Two runs, with a 76 yd walk between them.
+
+| Item | Result | Status |
+|---|---|---|
+| Functions | All 52 probed functions present | **Verified on Forever** |
+| Map ↔ world | `GetWorldPosFromMapPos` and `GetMapPosFromWorldPos` round trip exactly (map 1454 → continent 1 → map 1454) | **Verified** |
+| `UnitPosition` | Same order as the map→world vector (0.0–0.1 yd apart); 4th return = continent ID (1) | **Verified** |
+| World axes | Walking 75.6 yd map-east and 6.5 yd map-north: world x **+6.5**, world y **−75.6**. So **world x = north, world y = west**. Map x = east, map y = south | **Verified** |
+| Facing | 4.80 rad while walking 4.9° north of east (from the map deltas, with 1402.6 × 935.4 yd map size). So **0 = north, counter-clockwise, radians** | **Verified** |
+| Minimap view radius | 150 yd at zoom 0, 25 yd at zoom 5 (6 levels); map width 259; rotation not ignored | Read; **scale vs drawn map to check by eye (M4)** |
+| Flight masters | `GetTaxiNodesForMap` on Orgrimmar returns **all 38 Kalimdor flight nodes**: the client's 22 Horde rows plus 16 Alliance rows. It marks **none** undiscovered. Fields: atlasName, faction, isUndiscovered, name, nodeID, position | **`isUndiscovered` is not usable for discovery.** Discovery comes only from what a flight master shows (`TaxiNodeGetType`) |
+| Native quest locations | `GetQuestsOnMap` 0; `GetNextWaypoint` 0 of 25 log quests | **Empty on Forever**, as expected. Quest destinations come from Hereabouts |
+| Dungeon entrances | `GetDungeonEntrancesForMap`: 0 on Orgrimmar **and on Kalimdor** | **Empty on Forever.** Use client data or Hereabouts' sources (M3) |
+| Area POIs (API) | 0 on Orgrimmar | Use client tables (`AreaPOI`) |
+| Blizzard's map pin | None placed; `CanSetUserWaypointOnMap` true | Present |
+| World map | `WorldMapFrame` present at login; all canvas methods present; pin and provider mixins present; `CreateLine` present | **Verified** |
+| `MapCanvasPinTemplate` | Not found. It isn't in Blizzard's source either (Blizzard's pins define their own templates), so this was the probe's wrong guess | The addon ships its own virtual pin template |
+| `GetUnitSpeed` | run 9.8 yd/s (standing still) | Present |
+
 ### B.11 Summary — what is possible
 
 | Capability | Verdict |

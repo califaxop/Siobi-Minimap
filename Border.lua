@@ -138,7 +138,7 @@ end
 -- For our other addons (Hereabouts attaches its list below the minimap): the frame, the border's
 -- size, a border like ours for their own frames, the joined-below switch, and the zone switch.
 SiobiMinimap = {
-  API = 4,
+  API = 5,   -- 5: SiobiMinimap.Navigation (Navigation.lua; nil when navigation is off)
   GetFrame = function() return B.frame end,
   -- (API 4) false: another addon names the zone (Hereabouts' bar, attached below): the header keeps
   -- tracking, the clock, the calendar and the add-on button, without the zone's text

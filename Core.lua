@@ -11,6 +11,27 @@ ns.LINE = 4.5          -- the border, across (Media/Border.tga: Hereabouts' bron
 ns.PAD = 4              -- the header's buttons, the sun and the zoom buttons: this far clear of the border
 
 ns.DEFAULTS = { enabled = true, buttonsInMenu = true }
+-- navigation's settings (docs/NAVIGATION_DATA_SCHEMA.md §8): filled in key by key, never replacing yours
+ns.NAV_DEFAULTS = {
+  enabled = true, worldMapRoute = true, minimapRoute = true, statusPanel = true,
+  showApproximate = true, showBearing = true, mirrorNative = false, tomtom = false,
+  clickModifier = "ALT", boardPrompt = true, arriveRadius = 10,
+  notify = { arrive = true, step = true, sound = false },
+  saved = {}, nextID = 1, learned = {}, verified = {}, recorded = {},
+}
+ns.CHAR_NAV_DEFAULTS = { taxiSeen = {} }
+
+-- copies what's missing from defaults into t (tables inside too); never overwrites a value that's there
+function ns.Fill(t, defaults)
+  for k, v in pairs(defaults) do
+    if t[k] == nil then
+      if type(v) == "table" then t[k] = {}; ns.Fill(t[k], v) else t[k] = v end
+    elseif type(v) == "table" and type(t[k]) == "table" then
+      ns.Fill(t[k], v)
+    end
+  end
+  return t
+end
 
 function ns.Print(msg) print("|cff66bbffSiobi Minimap:|r " .. tostring(msg)) end
 
@@ -34,6 +55,11 @@ function ns.On(event, fn)
   end
   table.insert(handlers[event], fn)
 end
+function ns.Off(event, fn)
+  local list = handlers[event]
+  if not list then return end
+  for i = #list, 1, -1 do if list[i] == fn then table.remove(list, i) end end
+end
 ev:SetScript("OnEvent", function(_, event, ...)
   for _, fn in ipairs(handlers[event] or {}) do ns.Try(event, fn, ...) end
 end)
@@ -43,11 +69,24 @@ ns.On("ADDON_LOADED", function(name)
   SiobiMinimapDB = SiobiMinimapDB or {}
   for k, v in pairs(ns.DEFAULTS) do if SiobiMinimapDB[k] == nil then SiobiMinimapDB[k] = v end end
   ns.db = SiobiMinimapDB
+  if type(ns.db.nav) ~= "table" then ns.db.nav = {} end
+  ns.Fill(ns.db.nav, ns.NAV_DEFAULTS)
+  SiobiMinimapCharDB = type(SiobiMinimapCharDB) == "table" and SiobiMinimapCharDB or {}
+  if type(SiobiMinimapCharDB.nav) ~= "table" then SiobiMinimapCharDB.nav = {} end
+  ns.Fill(SiobiMinimapCharDB.nav, ns.CHAR_NAV_DEFAULTS)
+  ns.charDB = SiobiMinimapCharDB
+  if ns.NavLoaded then ns.NavLoaded() end
 end)
 
 SLASH_SIOBIMINIMAP1, SLASH_SIOBIMINIMAP2 = "/sminimap", "/smm"
 SlashCmdList.SIOBIMINIMAP = function(msg)
-  local cmd, arg = (msg or ""):lower():match("^(%S*)%s*(.-)$")
+  local cmd, arg = (msg or ""):match("^(%S*)%s*(.-)$")
+  cmd = cmd:lower()
+  if cmd == "nav" then
+    if ns.NavSlash then ns.NavSlash(arg) else ns.Print("navigation isn't loaded.") end
+    return
+  end
+  arg = arg:lower()
   if cmd == "probe" then ns.Probe(arg)
   elseif cmd == "on" or cmd == "off" then
     ns.db.enabled = (cmd == "on")
@@ -60,6 +99,6 @@ SlashCmdList.SIOBIMINIMAP = function(msg)
     for where, e in pairs(ns.errors) do any = true; ns.Print(format("%s (x%d): %s", where, e.n, e.msg)) end
     if not any then ns.Print("no errors caught this session.") end
   else
-    ns.Print("/smm probe (what this client does with a square map), /smm probe nav (what it gives navigation), /smm buttons menu | map, /smm on | off, /smm errors")
+    ns.Print("/smm nav (navigation: /smm nav help), /smm probe (what this client does with a square map), /smm probe nav (what it gives navigation), /smm buttons menu | map, /smm on | off, /smm errors")
   end
 end

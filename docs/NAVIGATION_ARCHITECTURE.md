@@ -165,7 +165,7 @@ Two dynamic nodes are added per query: **START** (the player) and **GOAL** (the 
 | State | Meaning | Used in "best available"? |
 |---|---|---|
 | `available` | Passes faction, discovery and prerequisites; confidence Verified or Approximate | yes |
-| `undiscovered` | Flight node not discovered (`isUndiscovered`) | no → "faster after unlock" |
+| `undiscovered` | Flight node not seen as known at a flight master (`TaxiNodeGetType`, remembered per character). `isUndiscovered` is **not** used: on Forever it marks nothing undiscovered, the opposite faction's nodes included (audit §B.10a). Never seen → `unknown`, not "discovered" | no → "faster after unlock" |
 | `prerequisite` | Needs a quest, level or reputation we can check and haven't met | no → "faster after unlock" |
 | `unavailable` | Wrong faction, or known closed | no |
 | `unknown` | We can't tell (discovery API empty, unknown condition) | no; may be offered as "possibly faster" with a warning |

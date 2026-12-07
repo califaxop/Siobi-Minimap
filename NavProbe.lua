@@ -210,7 +210,8 @@ local function Report()
   try("waypoint", function()
     local has = C_Map.HasUserWaypoint()
     local w = has and C_Map.GetUserWaypoint()
-    local px, py = w and XY(w.position)
+    local px, py
+    if w then px, py = XY(w.position) end
     add(format("Blizzard's map pin: %s%s; super-tracked %s; can place on this map %s", S(has),
       w and format(" (map %s, %s, %s)", S(w.uiMapID), S(px), S(py)) or "",
       S(C_SuperTrack.IsSuperTrackingUserWaypoint and C_SuperTrack.IsSuperTrackingUserWaypoint()),

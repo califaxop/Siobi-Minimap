@@ -131,7 +131,7 @@ function MOCK.Fire(e, ...) for _, f in ipairs(events[e] or {}) do if f._scripts.
 local ns = {}
 for line in io.lines("SiobiMinimap.toc") do
   line = line:gsub("%s+$", "")
-  if line ~= "" and not line:match("^#") then assert(loadfile(line))("SiobiMinimap", ns) end
+  if line:match("%.lua$") and not line:match("^#") then assert(loadfile(line))("SiobiMinimap", ns) end
 end
 
 local passed, failed = 0, 0
@@ -383,7 +383,7 @@ test("for Hereabouts (API 4): its bar names the zone: the zone's text goes, the 
   local z, Q = MinimapCluster.ZoneTextButton, ns.Square
   local d = MinimapCluster.DielFrame
   d._w = 42
-  assert(SiobiMinimap.API == 4 and Q.zoneShown and MinimapZoneText._alpha == 1)
+  assert(SiobiMinimap.API >= 4 and Q.zoneShown and MinimapZoneText._alpha == 1)
   assert(#TimeManagerClockButton._points == 0, "Blizzard's clock left alone while we name the zone")
   -- (test 8) its own spot (a test value), kept and put back exactly
   TimeManagerClockButton:SetPoint("RIGHT", z, "RIGHT", -7, 2)
@@ -483,6 +483,267 @@ test("/smm probe nav: positions compared both ways, and the walk between two run
   assert(all:find("world dx %+10.0 dy %+0.0"), all)
   assert(#calls == 0, "nothing set or cleared")
   C_Map, UnitPosition, GetPlayerFacing, C_TaxiMap = nil, nil, nil, nil
+  assert(next(ns.errors) == nil, "no errors caught")
+end)
+
+-- navigation (milestone 2) ------------------------------------------------------------------------
+-- A made-up world (the tests check our arithmetic and logic, not the game's numbers). Axes as verified
+-- on Forever (audit §B.10a): world x = north, world y = west; map x = east, map y = south.
+local MAPS = {
+  [1415] = { name = "Eastern Kingdoms", mapType = 2, cont = 0, top = 4000, H = 20000, left = 4000, W = 10000 },
+  [1429] = { name = "Elwynn Forest", mapType = 3, parentMapID = 1415, cont = 0, top = -8500, H = 1600, left = 600, W = 2400 },
+  [1454] = { name = "Orgrimmar", mapType = 3, parentMapID = 1414, cont = 1, top = 2500, H = 935, left = -4000, W = 1400 },
+  [999] = { name = "A dungeon", mapType = 4 },
+}
+local function V(x, y) return { x = x, y = y } end
+local function toWorld(id, x, y) local m = MAPS[id]; return m.top - y * m.H, m.left - x * m.W end
+local function toMap(id, wx, wy) local m = MAPS[id]; return (m.left - wy) / m.W, (m.top - wx) / m.H end
+local function inside(id, wx, wy) local x, y = toMap(id, wx, wy); return x >= 0 and x <= 1 and y >= 0 and y <= 1 end
+MOCK.player = { map = 1429, x = 0.5, y = 0.5 }
+local function NavMocks()
+  C_Map = {
+    GetMapInfo = function(id) local m = MAPS[id]; return m and { mapID = id, name = m.name, mapType = m.mapType, parentMapID = m.parentMapID } end,
+    GetWorldPosFromMapPos = function(id, v) local m = MAPS[id]; if not (m and m.cont) then return nil end; return m.cont, V(toWorld(id, v.x, v.y)) end,
+    GetMapPosFromWorldPos = function(cont, v, override)
+      if override then local m = MAPS[override]; if m and m.cont == cont then return override, V(toMap(override, v.x, v.y)) end; return nil end
+      if cont == 0 and inside(1429, v.x, v.y) then return 1429, V(toMap(1429, v.x, v.y)) end
+      if cont == 0 then return 1415, V(toMap(1415, v.x, v.y)) end
+      return 1454, V(toMap(1454, v.x, v.y))
+    end,
+    GetMapInfoAtPosition = function(id, x, y)
+      if id ~= 1415 then return nil end
+      local wx, wy = toWorld(1415, x, y)
+      if inside(1429, wx, wy) then return { mapID = 1429, name = "Elwynn Forest" } end
+    end,
+    GetBestMapForUnit = function() return MOCK.player.map end,
+    GetPlayerMapPosition = function(id) if id == MOCK.player.map then return V(MOCK.player.x, MOCK.player.y) end end,
+    HasUserWaypoint = function() return MOCK.userPin ~= nil end,
+    GetUserWaypoint = function() return MOCK.userPin end,
+  }
+  UnitPosition = function()
+    local p = MOCK.player; local wx, wy = toWorld(p.map, p.x, p.y); return wx, wy, 0, MAPS[p.map].cont
+  end
+  C_Timer = { NewTicker = function(_, fn) MOCK.tick = fn; return { Cancel = function() MOCK.tick = nil end } end }
+  time = os.time
+end
+NavMocks()
+local N = SiobiMinimap.Navigation
+
+test("navigation: defaults filled key by key (yours kept), per-character table, API 5 with API 4 unchanged", function()
+  assert(SiobiMinimap.API == 5 and N, "API 5 and the Navigation table")
+  for _, k in ipairs({ "GetFrame", "GetBorder", "NewBorder", "SetJoinedBelow", "SetZoneShown", "Border" }) do assert(SiobiMinimap[k], k) end
+  for _, k in ipairs({ "SetWaypoint", "SetDestination", "ClearWaypoint", "GetActiveWaypoint", "GetRoute", "Start", "Stop", "IsNavigating",
+    "RegisterCallback", "UnregisterCallback", "ListSaved", "Save", "RemoveSaved", "Activate", "ConfirmBoarded", "ConfirmArrived",
+    "MissedTransport", "GetCoverage", "SetWaypointFromQuest", "GetStatus" }) do assert(type(N[k]) == "function", k) end
+  assert(N.CONF.DIRECTION_ONLY == "DIRECTION_ONLY" and N.CONF.VERIFIED and N.CONF.APPROXIMATE)
+  assert(SiobiMinimapDB.nav.clickModifier == "ALT" and SiobiMinimapDB.nav.mirrorNative == false and SiobiMinimapDB.nav.notify.arrive == true)
+  assert(SiobiMinimapDB.enabled == true and SiobiMinimapDB.buttonsInMenu ~= nil, "top-level keys untouched")
+  assert(type(SiobiMinimapCharDB.nav) == "table")
+  local t = { a = 1, sub = { b = false } }
+  ns.Fill(t, { a = 2, c = 3, sub = { b = true, d = 4 } })
+  assert(t.a == 1 and t.c == 3 and t.sub.b == false and t.sub.d == 4, "never overwrites")
+  local route, why = N.GetRoute()
+  assert(route == nil and why:find("not yet"))
+  assert(N.SetWaypointFromQuest(123) == nil)
+end)
+
+test("ns.Off removes a handler", function()
+  local n = 0
+  local fn = function() n = n + 1 end
+  ns.On("SIOBI_TEST_EVENT", fn)
+  MOCK.Fire("SIOBI_TEST_EVENT"); ns.Off("SIOBI_TEST_EVENT", fn); MOCK.Fire("SIOBI_TEST_EVENT")
+  assert(n == 1)
+end)
+
+test("coordinates: map <-> world both ways; bearing and compass; minimap offsets fixed and rotating", function()
+  local C = ns.Coords
+  local cont, wx, wy = C.MapToWorld(1429, 0.25, 0.75)
+  assert(cont == 0 and near(wx, -8500 - 1200) and near(wy, 600 - 600))
+  local x, y = C.WorldToMap(cont, wx, wy, 1429)
+  assert(near(x, 0.25) and near(y, 0.75))
+  assert(C.WorldToMap(1, wx, wy, 1429) == nil, "another continent's map: nothing")
+  assert(C.MapToWorld(999, 0.5, 0.5) == nil, "no world position")
+  -- bearings: north is +x, east is -y
+  assert(near(C.Bearing(0, 0, 10, 0), 0) and near(C.Bearing(0, 0, 0, -10), 90) and near(C.Bearing(0, 0, -10, 0), 180) and near(C.Bearing(0, 0, 0, 10), 270))
+  assert(C.Compass(0) == "north" and C.Compass(225) == "southwest" and C.Compass(350) == "north" and C.Compass(100) == "east")
+  -- the walk measured in game: 75.6 yd east and 6.5 north while facing 4.80 rad -> 4.9 deg north of east
+  assert(near(C.Bearing(0, 0, 6.5, -75.6), 85.1, 0.1))
+  GetPlayerFacing = function() return 4.7985 end
+  assert(near(C.FacingBearing(), 85.07, 0.1), "the facing the game gave matches the walk")
+  GetPlayerFacing = nil
+  -- the minimap: a point 10 yd north is straight up when fixed; facing west (pi/2), north is to the right
+  local r, u = C.ToMinimap(0, 0, 10, 0, nil, 1)
+  assert(near(r, 0) and near(u, 10))
+  r, u = C.ToMinimap(0, 0, 10, 0, math.pi / 2, 1)
+  assert(near(r, 10) and near(u, 0))
+  r, u = C.ToMinimap(0, 0, 0, 10, math.pi / 2, 2)     -- 10 yd west, facing west: straight up, scaled
+  assert(near(r, 0) and near(u, 20))
+end)
+
+test("waypoints: set (named for the zone under it), replaced, errors explained; active per character, saved account-wide", function()
+  local changed = {}
+  N.RegisterCallback("WAYPOINT_CHANGED", function(_, wp) changed[#changed + 1] = wp or false end, "test")
+  -- on the continent's map, a point inside Elwynn: named for Elwynn with Elwynn's coordinates
+  local cx, cy = toMap(1415, toWorld(1429, 0.421, 0.653))
+  assert(N.SetWaypoint(1415, cx, cy))
+  local a = N.GetActiveWaypoint()
+  assert(a.name == "Elwynn Forest 42.1, 65.3" and a.zone == 1429 and a.continent == 0, a.name)
+  assert(SiobiMinimapCharDB.nav.active and SiobiMinimapCharDB.nav.active.name == a.name, "kept per character")
+  a.name = "changed"; assert(N.GetActiveWaypoint().name ~= "changed", "callers get copies")
+  assert(#changed == 1 and changed[1].name == "Elwynn Forest 42.1, 65.3")
+  -- a new one replaces it
+  N.SetWaypoint(1429, 0.1, 0.2, { name = "Goldshire", note = "inn" })
+  assert(N.GetActiveWaypoint().name == "Goldshire" and #changed == 2)
+  local _, err = N.SetWaypoint(999, 0.5, 0.5); assert(err and err:find("no position in the world"))
+  _, err = N.SetWaypoint(1429, 1.5, 0.5); assert(err and err:find("0 to 1"))
+  -- save, list, find, activate, remove
+  local id = N.Save(nil, "Goldshire inn")
+  assert(SiobiMinimapDB.nav.saved[id].name == "Goldshire inn" and SiobiMinimapDB.nav.saved[id].note == "inn")
+  N.SetWaypoint(1429, 0.8, 0.8, { name = "Abbey", save = true })
+  local list = N.ListSaved()
+  assert(#list == 2 and list[1].name == "Abbey" and list[2].name == "Goldshire inn")
+  assert(N.Activate("gold") == id and N.GetActiveWaypoint().name == "Goldshire inn", "a unique prefix finds it")
+  assert(N.RemoveSaved(id) and #N.ListSaved() == 1)
+  N.UnregisterCallback("WAYPOINT_CHANGED", "test")
+  N.ClearWaypoint()
+  assert(#changed == 4 and N.GetActiveWaypoint() == nil and SiobiMinimapCharDB.nav.active == nil)
+end)
+
+test("another character: its own active waypoint, the same saved list", function()
+  N.SetWaypoint(1429, 0.3, 0.3, { name = "Mine" })
+  local mine = SiobiMinimapCharDB
+  SiobiMinimapCharDB = nil
+  MOCK.Fire("ADDON_LOADED", "SiobiMinimap")
+  assert(N.GetActiveWaypoint() == nil and #N.ListSaved() == 1 and N.ListSaved()[1].name == "Abbey")
+  SiobiMinimapCharDB = mine
+  MOCK.Fire("ADDON_LOADED", "SiobiMinimap")
+  assert(N.GetActiveWaypoint().name == "Mine", "back on the first character")
+  N.ClearWaypoint()
+end)
+
+test("guidance: direction only (never a route), distance and heading; arrival within 10 yd clears it", function()
+  MOCK.player = { map = 1429, x = 0.5, y = 0.5 }
+  local got = {}
+  N.RegisterCallback("STATUS", function(_, s) got.status = s end, "test")
+  N.RegisterCallback("ARRIVED", function(_, wp) got.arrived = wp end, "test")
+  -- 100 yd south-west of the player
+  local px, py = toWorld(1429, 0.5, 0.5)
+  local tx, ty = toMap(1429, px - 70.7107, py + 70.7107)
+  N.SetWaypoint(1429, tx, ty, { name = "Stone" })
+  assert(N.IsNavigating() and MOCK.tick, "a ticker while navigating")
+  local s = got.status
+  assert(s and s.conf == "DIRECTION_ONLY" and near(s.distance, 100, 0.01) and s.compass == "southwest", tostring(s and s.compass))
+  local lines = table.concat(ns.Nav.StatusLines(), "\n")
+  assert(lines:find("Destination: Stone") and lines:find("100 yd in a straight line") and lines:find("Next guidance: Head southwest")
+    and lines:find("Direction only"), lines)
+  assert(not lines:find("[Rr]oute:%s*[Aa]pprox") and not lines:find("[Vv]erified"), "never claims a route")
+  N.Stop(); assert(not N.IsNavigating() and MOCK.tick == nil and N.GetActiveWaypoint(), "stop keeps the waypoint")
+  N.Start(); assert(MOCK.tick)
+  -- another continent: no distance, said so
+  MOCK.player = { map = 1454, x = 0.5, y = 0.5 }
+  MOCK.tick()
+  assert(N.GetStatus().otherContinent and not N.GetStatus().distance)
+  -- walk to within 10 yd
+  local ax, ay = toMap(1429, px - 70.7107 + 5, py + 70.7107)
+  MOCK.player = { map = 1429, x = ax, y = ay }
+  PRINTS = {}
+  MOCK.tick()
+  assert(got.arrived and got.arrived.name == "Stone" and N.GetActiveWaypoint() == nil and MOCK.tick == nil)
+  assert(table.concat(PRINTS, "\n"):find("arrived: Stone"))
+  N.UnregisterCallback("STATUS", "test"); N.UnregisterCallback("ARRIVED", "test")
+end)
+
+test("SetDestination (for Hereabouts): the nearest point on your continent", function()
+  MOCK.player = { map = 1429, x = 0.5, y = 0.5 }
+  N.SetDestination({ name = "Kobolds", source = "Hereabouts", questID = 60, points = {
+    { map = 1454, x = 0.5, y = 0.5 }, { map = 1429, x = 0.9, y = 0.9 }, { map = 1429, x = 0.55, y = 0.5 } } })
+  local a = N.GetActiveWaypoint()
+  assert(a.name == "Kobolds" and near(a.x, 0.55) and a.source == "Hereabouts" and a.sourceRef == 60)
+  N.SetDestination({ name = "Far", points = { { 1454, 0.2, 0.2 } } })
+  assert(N.GetActiveWaypoint().map == 1454, "only another continent's point: used")
+  assert(N.SetDestination({ points = { { 999, 0.5, 0.5 } } }) == nil)
+  N.ClearWaypoint()
+end)
+
+test("world map: Alt+click sets a waypoint and shows the pin; plain, Ctrl, Shift and right clicks are left alone; in combat the pin waits", function()
+  MOCK.mods = { alt = false, ctrl = false, shift = false }
+  IsAltKeyDown = function() return MOCK.mods.alt end
+  IsControlKeyDown = function() return MOCK.mods.ctrl end
+  IsShiftKeyDown = function() return MOCK.mods.shift end
+  InCombatLockdown = function() return MOCK.combat end
+  CreateFromMixins = function(...) local o = {}; for i = 1, select("#", ...) do for k, v in pairs((select(i, ...))) do o[k] = v end end; return o end
+  MapCanvasPinMixin = {}
+  MapCanvasDataProviderMixin = { OnAdded = function(self, m) self.owningMap = m end, OnRemoved = function(self) self.owningMap = nil end,
+    GetMap = function(self) return self.owningMap end }
+  local pins = {}
+  WorldMapFrame = { mapID = 1429, shown = true, handlers = {} }
+  function WorldMapFrame:AddDataProvider(p) p:OnAdded(self) end
+  function WorldMapFrame:AddCanvasClickHandler(fn, prio) self.handlers[#self.handlers + 1] = { fn = fn, prio = prio } end
+  function WorldMapFrame:GetMapID() return self.mapID end
+  function WorldMapFrame:IsShown() return self.shown end
+  function WorldMapFrame:AcquirePin(t, wp, x, y) pins[#pins + 1] = { t = t, name = wp.name, x = x, y = y } end
+  function WorldMapFrame:RemoveAllPinsByTemplate() for i = #pins, 1, -1 do pins[i] = nil end end
+  function WorldMapFrame:GetCanvas() return { GetWidth = function() return 1000 end, GetHeight = function() return 700 end, GetEffectiveScale = function() return 1 end } end
+  function WorldMapFrame:GetCanvasScale() return 1 end
+  C_TaxiMap = { GetTaxiNodesForMap = function() return { { nodeID = 2, name = "Stormwind, Elwynn", position = V(0.3, 0.4) } } end }
+  ns.MapPins.Add()
+  local h = WorldMapFrame.handlers[1]
+  assert(h and h.prio < 90, "after Blizzard's Ctrl+click (90)")
+  assert(h.fn(WorldMapFrame, "LeftButton", 0.6, 0.6) == false and N.GetActiveWaypoint() == nil, "plain click: the map's")
+  MOCK.mods.ctrl = true
+  assert(h.fn(WorldMapFrame, "LeftButton", 0.6, 0.6) == false, "Ctrl+click: Blizzard's pin")
+  MOCK.mods = { alt = true, ctrl = true, shift = false }
+  assert(h.fn(WorldMapFrame, "LeftButton", 0.6, 0.6) == false, "Ctrl+Alt: not ours")
+  MOCK.mods = { alt = true, ctrl = false, shift = false }
+  assert(h.fn(WorldMapFrame, "RightButton", 0.6, 0.6) == false, "right click: zoom out, as before")
+  assert(h.fn(WorldMapFrame, "LeftButton", 0.6, 0.6) == true)
+  assert(N.GetActiveWaypoint().name == "Elwynn Forest 60.0, 60.0" and #pins == 1 and near(pins[1].x, 0.6), tostring(#pins))
+  -- on a flight master's icon (within 12 units on screen): named for it, placed on it
+  h.fn(WorldMapFrame, "LeftButton", 0.305, 0.405)
+  assert(N.GetActiveWaypoint().name == "Flight master: Stormwind, Elwynn" and near(N.GetActiveWaypoint().x, 0.3) and #pins == 1)
+  -- the continent's map shows it too (converted through the world position)
+  WorldMapFrame.mapID = 1415; ns.MapPins.provider:RefreshAllData()
+  local ex, ey = toMap(1415, toWorld(1429, 0.3, 0.4))
+  assert(#pins == 1 and near(pins[1].x, ex) and near(pins[1].y, ey))
+  -- another continent's map: no pin
+  WorldMapFrame.mapID = 1454; ns.MapPins.provider:RefreshAllData(); assert(#pins == 0)
+  WorldMapFrame.mapID = 1429; ns.MapPins.provider:RefreshAllData()
+  -- in combat: data changes, pins wait for the end of combat
+  MOCK.combat = true
+  h.fn(WorldMapFrame, "LeftButton", 0.7, 0.7)
+  assert(near(N.GetActiveWaypoint().x, 0.7) and near(pins[1].x, 0.3), "no pin work in combat")
+  MOCK.combat = false
+  MOCK.Fire("PLAYER_REGEN_ENABLED")
+  assert(#pins == 1 and near(pins[1].x, 0.7))
+  N.ClearWaypoint(); assert(#pins == 0)
+  MOCK.mods = { alt = false, ctrl = false, shift = false }
+  C_TaxiMap = nil
+end)
+
+test("/smm nav: set, here, save, list, go, note, remove, clear, stop, start; names keep their case", function()
+  MOCK.player = { map = 1429, x = 0.5, y = 0.5 }
+  PRINTS = {}
+  SlashCmdList.SIOBIMINIMAP("nav set 42.1 65.3 Goldshire Inn")
+  local a = N.GetActiveWaypoint()
+  assert(a.name == "Goldshire Inn" and near(a.x, 0.421) and near(a.y, 0.653))
+  SlashCmdList.SIOBIMINIMAP("nav save")
+  SlashCmdList.SIOBIMINIMAP("nav note Ask for Innkeeper Farley")
+  SlashCmdList.SIOBIMINIMAP("nav here Here I stand")
+  assert(N.GetActiveWaypoint().name == "Here I stand" and near(N.GetActiveWaypoint().x, 0.5))
+  SlashCmdList.SIOBIMINIMAP("nav go goldshire inn")
+  assert(N.GetActiveWaypoint().name == "Goldshire Inn" and N.GetActiveWaypoint().note == "Ask for Innkeeper Farley")
+  PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav list")
+  assert(table.concat(PRINTS, "\n"):find("Goldshire Inn %(Elwynn Forest 42.1, 65.3%): Ask for Innkeeper Farley"), table.concat(PRINTS, "\n"))
+  PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav")
+  assert(table.concat(PRINTS, "\n"):find("Direction only"))
+  SlashCmdList.SIOBIMINIMAP("nav stop"); assert(not N.IsNavigating())
+  SlashCmdList.SIOBIMINIMAP("nav start"); assert(N.IsNavigating())
+  MOCK.userPin = { uiMapID = 1429, position = V(0.2, 0.3) }
+  PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav pin"); assert(near(N.GetActiveWaypoint().x, 0.2) and N.GetActiveWaypoint().source == "blizzard", table.concat(PRINTS, "|"))
+  SlashCmdList.SIOBIMINIMAP("nav remove Goldshire Inn")
+  SlashCmdList.SIOBIMINIMAP("nav clear")
+  assert(N.GetActiveWaypoint() == nil and #N.ListSaved() == 1)
+  PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav debug"); SlashCmdList.SIOBIMINIMAP("nav help")
   assert(next(ns.errors) == nil, "no errors caught")
 end)
 

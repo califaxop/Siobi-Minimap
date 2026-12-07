@@ -208,7 +208,7 @@ next boat or zeppelin you take anyway.
 | M4 | Look at the map and minimap while navigating | — |
 | Gate | 8 sample traversals in Elwynn, Westfall and Duskwood; screenshots of the map and minimap | — |
 | M4b (each region) | 2–3 traversals | — |
-| M5 | Approve assumed speeds and waits; press Boarded / Arrived on your next boat or zeppelin | Fly a route so timings become measured |
+| M5 | Approve assumed speeds and waits; press Boarded / Arrived on your next boat or zeppelin; **open any flight master once per continent** (the client's API doesn't say which flights you know, audit §B.10a) | Fly a route so timings become measured |
 | M6 | Try "Show on map" from Hereabouts | — |
 | M7 | Review the coverage report | Verify a specific flagged spot with `/smm nav record` |
 

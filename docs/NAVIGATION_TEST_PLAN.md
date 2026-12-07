@@ -16,7 +16,7 @@ them is a data-collection survey.
 
 | ID | Test | Expected | Status |
 |---|---|---|---|
-| P1 | `/smm probe nav` in a city | Each function present or missing; position from both sources agrees | Not run |
+| P1 | `/smm probe nav` in a city | Each function present or missing; position from both sources agrees | **Pass (in game, 2026-12-07, 71309)**: audit §B.10a |
 | P2 | Same, inside any dungeon you enter | Whether position is available there (else navigation pauses with a message) | Not run |
 | P3 | Same at two minimap zoom levels | `GetViewRadius` values; a probe marker sits on a known icon | Not run |
 | P4 | Same in a zone with flight masters | Discovery list matches what the flight master shows | Not run |
@@ -150,8 +150,8 @@ and EWD-08. **Status: Not run.** A screenshot is never counted as traversal.
 
 | Suite | Milestone | Status |
 |---|---|---|
-| Coordinate transforms (vs UiMapAssignment; minimap four corners × two modes) | M2 / M4 | Not run |
-| Waypoint CRUD and persistence | M2 | Not run |
+| Coordinate transforms (vs UiMapAssignment; minimap four corners × two modes) | M2 / M4 | **Pass (offline, 2026-12-07)** for map↔world, bearing, compass, facing (with the in-game walk's numbers), minimap offsets fixed/rotating. Minimap corners and UiMapAssignment comparison: M4 |
+| Waypoint CRUD and persistence | M2 | **Pass (offline, 2026-12-07)**, incl. a second character, arrival, the click handler's modifiers and combat deferral |
 | Generated data integrity (sources, IDs, ends; no `DIRECTION_ONLY` edges or geometry in data; no ground data outside approved regions) | M3 | Not run |
 | Dijkstra and availability (unverified never routed) | M3 | Not run |
 | Ground classes and labels (`VERIFIED` / `APPROXIMATE` / `DIRECTION_ONLY`); route class = weakest segment; guidance always returned | M3 / M4 | Not run |
@@ -160,4 +160,4 @@ and EWD-08. **Status: Not run.** A screenshot is never counted as traversal.
 | Transport state machine (all transitions, never auto-boarded) | M5 | Not run |
 | Time records (estimate / calibrated / measured display) | M5 | Not run |
 | Coverage computation | M3 | Not run |
-| API contract (API 4 unchanged; API 5 incl. `SetDestination` candidates) | M2 / M6 | Not run |
+| API contract (API 4 unchanged; API 5 incl. `SetDestination` candidates) | M2 / M6 | **Pass (offline, 2026-12-07)** for M2 |

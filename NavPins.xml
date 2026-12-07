@@ -1,0 +1,30 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<!-- Siobi Minimap's destination pin on the world map (MapPins.lua). Drawn from plain color
+	     textures: a bronze diamond with a dark centre, so it isn't mistaken for Blizzard's own pin. -->
+	<Frame name="SiobiNavPinTemplate" mixin="SiobiNavPinMixin" virtual="true" enableMouse="true">
+		<Size x="20" y="20"/>
+		<Layers>
+			<Layer level="ARTWORK">
+				<Texture parentKey="Outer">
+					<Size x="13" y="13"/>
+					<Anchors><Anchor point="CENTER"/></Anchors>
+					<Color r="0.86" g="0.66" b="0.36" a="1"/>
+				</Texture>
+			</Layer>
+			<Layer level="OVERLAY" textureSubLevel="1">
+				<Texture parentKey="Inner">
+					<Size x="7" y="7"/>
+					<Anchors><Anchor point="CENTER"/></Anchors>
+					<Color r="0.08" g="0.06" b="0.04" a="1"/>
+				</Texture>
+			</Layer>
+			<Layer level="HIGHLIGHT">
+				<Texture parentKey="Glow" alphaMode="ADD">
+					<Size x="17" y="17"/>
+					<Anchors><Anchor point="CENTER"/></Anchors>
+					<Color r="1" g="0.85" b="0.55" a="0.35"/>
+				</Texture>
+			</Layer>
+		</Layers>
+	</Frame>
+</Ui>
