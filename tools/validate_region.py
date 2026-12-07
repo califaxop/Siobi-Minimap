@@ -81,11 +81,8 @@ class Raw:
         self.zones, self.top, self.names = zones, top, names
         self.small = [b for _, _, b in self.side["small"]]
         self.big = [b for _, _, b in self.side["big"]]
-        V = self.V
-        a, b, dd, e = V[:-1, :-1], V[:-1, 1:], V[1:, :-1], V[1:, 1:]
-        gx = ((b - a) + (e - dd)) / (2 * U)
-        gy = ((dd - a) + (e - b)) / (2 * U)
-        self.slope = np.degrees(np.arctan(np.hypot(gx, gy)))
+        # slope per 2.08-yd quarter from the terrain's triangles (corners and centre of each square)
+        self.slope = GG.quarter_slopes(self.V, d["M"])
         self.toparea = {int(v): top(int(v)) for v in np.unique(self.area)}
         self.ui = {int(k): v for k, v in region["zones"].items()}
 
@@ -105,7 +102,9 @@ class Raw:
         depth = self.wlevel[r, c] - h
         kind = self.wkind[r, c]
         wet = np.nan_to_num(depth, nan=-1) > GG.SWIM_DEPTH
-        slope = self.slope[r, c]
+        qr = np.clip(np.floor(fr * 2).astype(int), 0, self.slope.shape[0] - 1)
+        qc = np.clip(np.floor(fc * 2).astype(int), 0, self.slope.shape[1] - 1)
+        slope = self.slope[qr, qc]
         area = self.area[r, c]
         zone = np.array([self.toparea.get(int(a), 0) for a in area])
         zone = np.where(np.isin(zone, self.zones), zone, 0)

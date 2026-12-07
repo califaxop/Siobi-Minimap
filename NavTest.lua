@@ -20,16 +20,27 @@ function T.Version()
 end
 function T.Enabled() return tostring(T.Version()):find("%-test") ~= nil or T.force end
 
+-- the test catalogue: the one on your continent, else the first by name (test builds carry one)
 local function Catalogue()
-  return ns.NavData and ns.NavData.validation and ns.NavData.validation.EWD
+  local all = ns.NavData and ns.NavData.validation
+  if not all then return nil end
+  local cont = C.PlayerWorld()
+  local ids = {}
+  for k in pairs(all) do ids[#ids + 1] = k end
+  table.sort(ids)
+  for _, k in ipairs(ids) do if all[k].cont == cont then return all[k] end end
+  return ids[1] and all[ids[1]]
 end
 
 function T.Find(id)
   local cat = Catalogue()
   if not (cat and id) then return nil end
   id = id:upper()
-  if id:match("^%d+$") then id = format("EWD-%02d", tonumber(id)) end
+  if id:match("^%d+$") then id = format("%s-%02d", cat.region, tonumber(id)) end
   for _, r in ipairs(cat.routes) do if r.id == id then return r, cat end end
+  for _, c in pairs(ns.NavData.validation) do
+    for _, r in ipairs(c.routes) do if r.id == id then return r, c end end
+  end
 end
 
 local function InSample(cat, id)

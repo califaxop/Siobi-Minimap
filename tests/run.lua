@@ -493,6 +493,8 @@ local MAPS = {
   [1415] = { name = "Eastern Kingdoms", mapType = 2, cont = 0, top = 4000, H = 20000, left = 4000, W = 10000 },
   [1429] = { name = "Elwynn Forest", mapType = 3, parentMapID = 1415, cont = 0, top = -8500, H = 1600, left = 600, W = 2400 },
   [1454] = { name = "Orgrimmar", mapType = 3, parentMapID = 1414, cont = 1, top = 2500, H = 935, left = -4000, W = 1400 },
+  [1414] = { name = "Kalimdor", mapType = 2, cont = 1, top = 10000, H = 20000, left = 4000, W = 12000 },
+  [1411] = { name = "Durotar", mapType = 3, parentMapID = 1414, cont = 1, top = 1808.3, H = 3525, left = -1962.5, W = 5287.5 },
   [999] = { name = "A dungeon", mapType = 4 },
 }
 local function V(x, y) return { x = x, y = y } end
@@ -508,7 +510,8 @@ local function NavMocks()
       if override then local m = MAPS[override]; if m and m.cont == cont then return override, V(toMap(override, v.x, v.y)) end; return nil end
       if cont == 0 and inside(1429, v.x, v.y) then return 1429, V(toMap(1429, v.x, v.y)) end
       if cont == 0 then return 1415, V(toMap(1415, v.x, v.y)) end
-      return 1454, V(toMap(1454, v.x, v.y))
+      if inside(1454, v.x, v.y) or not inside(1411, v.x, v.y) then return 1454, V(toMap(1454, v.x, v.y)) end
+      return 1411, V(toMap(1411, v.x, v.y))
     end,
     GetMapInfoAtPosition = function(id, x, y)
       if id ~= 1415 then return nil end
@@ -825,9 +828,13 @@ test("routes (Elwynn, Westfall, Duskwood data): approximate at best, obstacles n
     and L:find("Warning: Steep terrain") and not L:find("Warning: x"), L)
   -- coverage
   local cov = N.GetCoverage()
-  assert(#cov.regions == 1 and cov.regions[1].id == "EWD" and cov.dropped == 0 and cov.counts.flights > 0)
-  local zn = {} for _, z in ipairs(cov.regions[1].zones) do zn[#zn + 1] = z.name end
+  local byId = {} for _, r in ipairs(cov.regions) do byId[r.id] = r end
+  assert(#cov.regions == 2 and byId.EWD and byId.DMB and cov.dropped == 0 and cov.counts.flights > 0)
+  local zn = {} for _, z in ipairs(byId.EWD.zones) do zn[#zn + 1] = z.name end
   assert(table.concat(zn, ",") == "Elwynn Forest,Duskwood,Westfall", table.concat(zn, ","))
+  zn = {} for _, z in ipairs(byId.DMB.zones) do zn[#zn + 1] = z.name end
+  table.sort(zn)
+  assert(table.concat(zn, ",") == "Durotar,Mulgore,The Barrens" and byId.DMB.cont == 1, table.concat(zn, ","))
 end)
 
 test("navigation follows a route: planned once, kept while you're on it, planned again when you leave it", function()
@@ -945,25 +952,25 @@ test("/smm nav test: test builds only; go guides to the start, logs the walk, no
   assert(table.concat(PRINTS, "\n"):find("test builds only"))
   T.force = true
   PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav test list")
-  assert(#PRINTS == 30 and table.concat(PRINTS, "\n"):find("EWD%-07%* Goldshire → Westbrook Garrison → Furlbrow's Pumpkin Farm"), table.concat(PRINTS, "\n"))
-  assert(table.concat(PRINTS, "\n"):find("EWD%-23 .- can't be placed"))
-  -- starts away from Goldshire: guided there first
-  MOCK.player = { map = 1429, x = 0.5, y = 0.5 }
+  assert(#PRINTS == 30 and table.concat(PRINTS, "\n"):find("DMB%-07%* Razor Hill → Far Watch Post → The Crossroads"), table.concat(PRINTS, "\n"))
+  assert(table.concat(PRINTS, "\n"):find("DMB%-14 .- set the end yourself"))
+  -- starts away from Razor Hill: guided there first
+  MOCK.player = { map = 1411, x = 0.3, y = 0.3 }
   local run = T.Go("07")
-  assert(run and not run.started and N.GetActiveWaypoint().name == "EWD-07: Goldshire")
+  assert(run and not run.started and N.GetActiveWaypoint().name == "DMB-07: Razor Hill")
   T.Step(); assert(not run.started)
-  -- at Goldshire: the log starts and the next stop is set
-  local r = T.Find("EWD-07")
-  local sx, sy = toMap(1429, r.stops[1].x, r.stops[1].y)
-  MOCK.player = { map = 1429, x = sx, y = sy }
+  -- at Razor Hill: the log starts and the next stop is set
+  local r = T.Find("DMB-07")
+  local sx, sy = toMap(1411, r.stops[1].x, r.stops[1].y)
+  MOCK.player = { map = 1411, x = sx, y = sy }
   T.Step()
-  assert(run.started and N.GetActiveWaypoint().name == "EWD-07: Westbrook Garrison" and run.stop == 2)
+  assert(run.started and N.GetActiveWaypoint().name == "DMB-07: Far Watch Post" and run.stop == 2)
   assert(#run.plans >= 1 and run.plans[1].stop == 2 and run.plans[1].conf, "the plan shown is logged")
   -- walk 100 yd west, then note a spot
   local wx, wy = r.stops[1].x, r.stops[1].y
   for k = 1, 5 do
-    local mx, my = toMap(1429, wx, wy + 20 * k)
-    MOCK.player = { map = 1429, x = mx, y = my }
+    local mx, my = toMap(1411, wx, wy + 20 * k)
+    MOCK.player = { map = 1411, x = mx, y = my }
     T.Step()
   end
   assert(near(run.walked, 80, 0.5) and #run.track == 10, run.walked .. " " .. #run.track)
@@ -972,12 +979,12 @@ test("/smm nav test: test builds only; go guides to the start, logs the walk, no
   assert(T.Result("sideways") == nil, "outcomes are checked")
   SlashCmdList.SIOBIMINIMAP("nav test result gaveup testing the tools")
   assert(run.result == "gaveup" and run.resultNote == "testing the tools" and T.active == nil)
-  assert(SiobiMinimapDB.nav.validation["EWD-07"].runs[1] == run, "kept in the saved variables")
+  assert(SiobiMinimapDB.nav.validation["DMB-07"].runs[1] == run, "kept in the saved variables")
   PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav test report")
-  assert(table.concat(PRINTS, "\n"):find("EWD%-07: %u+.- — gaveup; walked 80 yd"), table.concat(PRINTS, "\n"))
+  assert(table.concat(PRINTS, "\n"):find("DMB%-07: %u+.- — gaveup; walked 80 yd"), table.concat(PRINTS, "\n"))
   -- the in-game-only route needs your own end point
   N.ClearWaypoint()
-  local _, err = T.Go("12"); assert(err and err:find("set a waypoint there first"))
+  local _, err = T.Go("14"); assert(err and err:find("set a waypoint there first"))
   T.force = nil
   N.ClearWaypoint()
   assert(next(ns.errors) == nil, "no errors caught")

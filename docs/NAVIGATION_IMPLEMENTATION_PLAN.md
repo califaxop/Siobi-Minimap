@@ -160,16 +160,20 @@ test builds only — drop it from the toc for a release). Notes:
 
 **In game:** the map and minimap checks in the test plan.
 
-## Gate — Region EWD validation (VALIDATION §8)
+## Gate — Region DMB validation (VALIDATION §8)
+
+**Changed 2026-12-07:** the gate region is DMB (Durotar, Mulgore, The Barrens), approved in writing,
+because the tester plays Horde. EWD stays generated and checked offline. gen_ground 3 (finer slope
+from the terrain's triangles) applies to both.
 
 1. Claude: the final report, the overlays, the independent check, and a recommendation against
    the criteria.
 2. You:
    - the **8 sample traversals** (`/smm nav test go …` → `result …`);
-   - world-map and minimap screenshots of one route per class, plus EWD-07 and EWD-08.
+   - world-map and minimap screenshots of one route per class, plus DMB-07 and DMB-11.
 
    That's roughly one evening of riding in three neighbouring zones.
-3. Review together. **Nothing outside EWD is generated until you approve.**
+3. Review together. **Nothing outside EWD and DMB is generated until you approve.**
 
 By default M5 and later wait for this approval too. They don't touch ground data, so they can
 start earlier if you say so.
@@ -231,7 +235,7 @@ next boat or zeppelin you take anyway.
 | M2 | Run `/smm probe nav` once; set, save and clear a few waypoints | — |
 | M3 | — | Look at the overlay pictures |
 | M4 | Look at the map and minimap while navigating | — |
-| Gate | 8 sample traversals in Elwynn, Westfall and Duskwood; screenshots of the map and minimap | — |
+| Gate | 8 sample traversals in Durotar, Mulgore and The Barrens; screenshots of the map and minimap | — |
 | M4b (each region) | 2–3 traversals | — |
 | M5 | Approve assumed speeds and waits; press Boarded / Arrived on your next boat or zeppelin; **open any flight master once per continent** (the client's API doesn't say which flights you know, audit §B.10a) | Fly a route so timings become measured |
 | M6 | Try "Show on map" from Hereabouts | — |

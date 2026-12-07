@@ -121,32 +121,36 @@ them is a data-collection survey.
 | C7 | Other minimap addon: minimap renderer off, world map fine | Not run |
 | C8 | `/smm errors` empty after a session | Not run |
 
-## 8a. Regional validation gate — EWD (details: `NAVIGATION_VALIDATION.md`)
+## 8a. Regional validation gate — DMB (details: `NAVIGATION_VALIDATION.md`)
 
-Offline, all 30 catalogue routes (EWD-01 … EWD-30):
+The gate region is **DMB** (Durotar, Mulgore, The Barrens), approved 2026-12-07 because the tester
+plays Horde. EWD (Elwynn, Westfall, Duskwood) is generated and checked offline only
+(`docs/validation/EWD_REPORT.md`).
+
+Offline, all 30 catalogue routes (DMB-01 … DMB-30):
 
 | ID | Test | Status |
 |---|---|---|
-| V1 | Every route returns guidance (0 hard failures) | Not run |
-| V2 | Independent obstacle check: 0 unwarned hits | Not run |
+| V1 | Every route returns guidance (0 hard failures) | **Pass (offline, 2026-12-07, gen_ground 3)**: 28 planned, 2 in game only, 0 errors |
+| V2 | Independent obstacle check: 0 unwarned hits | **Pass (offline, 2026-12-07)**: 138 obstacles named, 0 unwarned (EWD: 111, 0) |
 | V3 | Overlays: geometry sits on the map art; crossings on computed border cells | Not run |
-| V4 | Report generated, with geographic, route-data and traversal measures kept apart | Not run |
+| V4 | Report generated, with geographic, route-data and traversal measures kept apart | **Pass (offline)**: `docs/validation/DMB_REPORT.md` |
 
 Traversal sample (player; `/smm nav test go <ID>` → `result …`):
 
 | Route | Shown class / warnings | Outcome | Verdict | Status |
 |---|---|---|---|---|
-| EWD-07 Goldshire → Westbrook Garrison → Furlbrow's Pumpkin Farm | — | — | — | Not run |
-| EWD-08 Goldshire → Darkshire | — | — | — | Not run |
-| EWD-05 Goldshire → Stormwind, Elwynn flight master | — | — | — | Not run |
-| EWD-17 Sentinel Hill → Raven Hill | — | — | — | Not run |
-| EWD-20 Goldshire → Jasperlode Mine | — | — | — | Not run |
-| EWD-11 Northshire Abbey → Goldshire | — | — | — | Not run |
-| EWD-15 Twilight Grove → Brightwood Grove | — | — | — | Not run |
-| EWD-26 Sentinel Hill → Gold Coast Quarry | — | — | — | Not run |
+| DMB-11 Valley of Trials → Razor Hill | — | — | — | Not run |
+| DMB-04 Razor Hill → Sen'jin Village | — | — | — | Not run |
+| DMB-07 Razor Hill → Far Watch Post → The Crossroads | — | — | — | Not run |
+| DMB-18 Razor Hill → Skull Rock | — | — | — | Not run |
+| DMB-13 The Crossroads → its flight master | — | — | — | Not run |
+| DMB-02 The Crossroads → The Forgotten Pools | — | — | — | Not run |
+| DMB-12 Camp Narache → Bloodhoof Village | — | — | — | Not run |
+| DMB-08 Bloodhoof Village → Camp Taurajo | — | — | — | Not run |
 
-Screenshots (player): world map and minimap, fixed and rotating, of one route per class, plus EWD-07
-and EWD-08. **Status: Not run.** A screenshot is never counted as traversal.
+Screenshots (player): world map and minimap, fixed and rotating, of one route per class, plus DMB-07
+and DMB-11. **Status: Not run.** A screenshot is never counted as traversal.
 
 ## 9. Offline suites
 

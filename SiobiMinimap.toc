@@ -3,7 +3,7 @@
 ## Notes: WoW Forever's own minimap, made square, in the player frame's bronze border; Hereabouts attaches below it.
 ## IconTexture: Interface\AddOns\SiobiMinimap\Media\Logo
 ## Author: CalifaxOP
-## Version: 1.2.0-test4
+## Version: 1.2.0-test5
 ## SavedVariables: SiobiMinimapDB
 ## SavedVariablesPerCharacter: SiobiMinimapCharDB
 ## OptionalDeps: Blizzard_HybridMinimap, Blizzard_TimeManager
@@ -22,8 +22,9 @@ Data\TaxiPaths.lua
 Data\Transport.lua
 Data\Zones.lua
 Data\Ground_EWD.lua
+Data\Ground_DMB.lua
 Data\Overrides.lua
-Data\Validation_EWD.lua
+Data\Validation_DMB.lua
 GroundRouting.lua
 RouteEngine.lua
 WorldData.lua

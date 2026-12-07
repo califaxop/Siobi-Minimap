@@ -27,7 +27,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 import adt
 
-VERSION = "gen_ground 2"
+VERSION = "gen_ground 3"
 U = adt.UNIT
 CELL = 2 * U
 SLOPE_BLOCK, SLOPE_STEEP = 50.0, 40.0
@@ -38,9 +38,9 @@ SPLIT_LEN = 150.0
 SIMPLIFY = 6.0
 
 # cell classes (byte = class + 16 * zone index)
-OUT, WALK, STEEP, SWIM, BIG, B_SLOPE, B_STRUCT, B_HOLE, B_SEA = range(9)
-WALKABLE = (WALK, STEEP, SWIM, BIG)
-COST = {WALK: 1.0, STEEP: 1.3, SWIM: 1.7, BIG: 1.0}
+OUT, WALK, STEEP, SWIM, BIG, B_SLOPE, B_STRUCT, B_HOLE, B_SEA, BIG_STEEP = range(10)
+WALKABLE = (WALK, STEEP, SWIM, BIG, BIG_STEEP)
+COST = {WALK: 1.0, STEEP: 1.3, SWIM: 1.7, BIG: 1.0, BIG_STEEP: 1.3}
 ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+/"
 
 
@@ -62,6 +62,7 @@ class Terrain:
         nv_r, nv_c = nty * 128 + 1, ntx * 128 + 1
         self.V = np.full((nv_r, nv_c), np.nan, dtype=np.float32)      # vertex heights (4.17 yd)
         nu_r, nu_c = nty * 128, ntx * 128
+        self.M = np.full((nu_r, nu_c), np.nan, dtype=np.float32)      # inner vertex heights (unit centres)
         self.area = np.zeros((nu_r, nu_c), dtype=np.int32)            # per unit square
         self.hole = np.zeros((nu_r, nu_c), dtype=bool)
         self.wlevel = np.full((nu_r, nu_c), np.nan, dtype=np.float32)
@@ -86,6 +87,8 @@ class Terrain:
                         h = c.heights
                         for i in range(9):
                             self.V[r0 + i, c0:c0 + 9] = [c.z + h[i * 17 + j] for j in range(9)]
+                        for i in range(8):
+                            self.M[r0 + i, c0:c0 + 8] = [c.z + h[i * 17 + 9 + j] for j in range(8)]
                     self.area[r0:r0 + 8, c0:c0 + 8] = c.area
                     if c.hires is not None:
                         for i in range(8):
@@ -134,6 +137,50 @@ def zone_map(csv_dir, region):
     return zones, top, names, parent
 
 
+def tri_slopes(V, M):
+    """Slopes (deg) of the four triangles of each unit square (N, E, S, W), from its corners and centre."""
+    a, b, d, e = V[:-1, :-1], V[:-1, 1:], V[1:, :-1], V[1:, 1:]
+    def tri(p, q, pp, qq):
+        (r1, c1), (r2, c2) = pp, qq
+        v1 = np.stack([np.full_like(M, (r1 - .5) * U), np.full_like(M, (c1 - .5) * U), p - M])
+        v2 = np.stack([np.full_like(M, (r2 - .5) * U), np.full_like(M, (c2 - .5) * U), q - M])
+        n = np.cross(v1, v2, axis=0)
+        with np.errstate(invalid="ignore"):
+            return np.degrees(np.arccos(np.abs(n[2]) / np.linalg.norm(n, axis=0)))
+    return tri(a, b, (0, 0), (0, 1)), tri(b, e, (0, 1), (1, 1)), tri(e, d, (1, 1), (1, 0)), tri(d, a, (1, 0), (0, 0))
+
+
+def quarter_slopes(V, M):
+    """A 2.08-yd grid: each unit's quarter takes the steeper of the two triangles it overlaps."""
+    N, E, S, W = tri_slopes(V, M)
+    Q = np.full((2 * M.shape[0], 2 * M.shape[1]), np.nan, dtype=np.float32)
+    Q[0::2, 0::2] = np.fmax(N, W); Q[0::2, 1::2] = np.fmax(N, E)
+    Q[1::2, 0::2] = np.fmax(S, W); Q[1::2, 1::2] = np.fmax(S, E)
+    return Q
+
+
+def crossable(Q, nr, nc):
+    """Cells (4x4 quarters) with a walkable way across: a connected patch of quarters at most
+    SLOPE_BLOCK steep that touches two sides of the cell and is at least 4 quarters (8 yd) long."""
+    from scipy import ndimage
+    ok = np.nan_to_num(Q[:nr * 4, :nc * 4], nan=90.0) <= SLOPE_BLOCK
+    blk = ok.reshape(nr, 4, nc, 4).transpose(0, 2, 1, 3)              # (nr, nc, 4, 4)
+    st = np.zeros((3, 3, 3, 3), dtype=bool)
+    st[1, 1, 1, :] = st[1, 1, :, 1] = True                             # 4-connected, inside a cell only
+    lab, n = ndimage.label(blk, structure=st)
+    if n == 0:
+        return np.zeros((nr, nc), dtype=bool)
+    size = np.bincount(lab.ravel(), minlength=n + 1)
+    sides = np.zeros(n + 1, dtype=np.int8)
+    for edge in (lab[:, :, 0, :], lab[:, :, 3, :], lab[:, :, :, 0], lab[:, :, :, 3]):
+        hit = np.zeros(n + 1, dtype=bool)
+        hit[np.unique(edge)] = True
+        sides += hit
+    good = (sides >= 2) & (size >= 4)
+    good[0] = False
+    return good[lab].any(axis=(2, 3))
+
+
 def build_grid(T, zones, top):
     nr, nc = T.area.shape[0] // 2, T.area.shape[1] // 2
     V = T.V
@@ -166,6 +213,11 @@ def build_grid(T, zones, top):
     cls[any_steep] = STEEP
     cls[wet_n >= 1] = SWIM          # one wet unit is enough: narrow streams are crossings too (validation, EWD-11)
     cls[steep_n >= 2] = B_SLOPE
+    # the 4-yd squares smooth narrow ramps and canyon roads into cliffs: a cell the coarse rule blocks
+    # stays open (as steep ground, warned) when its triangles show a walkable way across it
+    rescued = (cls == B_SLOPE) & crossable(quarter_slopes(V, T.M), nr, nc)
+    cls[rescued] = STEEP
+    T.rescued = int(rescued.sum())
     cls[holes] = B_HOLE
     cls[sea] = B_SEA
     cls[nan] = OUT
@@ -188,8 +240,10 @@ def build_grid(T, zones, top):
         R, C = R[at], C[at]
         if size > BIG_STRUCT:
             big_boxes.append((uid, name, (x0, x1, y0, y1, z0, z1)))
-            m = np.isin(cls[R, C], (WALK, STEEP))
+            m = cls[R, C] == WALK
             cls[R[m], C[m]] = BIG
+            m = cls[R, C] == STEEP         # steep ground inside stays steep: warned for both
+            cls[R[m], C[m]] = BIG_STEEP
         else:
             small_boxes.append((uid, name, (x0, x1, y0, y1, z0, z1)))
             m = cls[R, C] != OUT
@@ -503,11 +557,11 @@ def main(region_path, csv_dir, out_dir):
                 files=T.files, big=[(u, n, b) for u, n, b in big], small=[(u, n, b) for u, n, b in small])
     os.makedirs(os.path.join(os.path.dirname(region_path), "..", "out"), exist_ok=True)
     np.savez_compressed(os.path.join(os.path.dirname(region_path), "..", "out", "%s_terrain.npz" % region["id"]),
-                        V=T.V, hole=T.hole, wlevel=T.wlevel, wkind=T.wkind, area=T.area, cls=cls, zone=zone)
+                        V=T.V, M=T.M, hole=T.hole, wlevel=T.wlevel, wkind=T.wkind, area=T.area, cls=cls, zone=zone)
     json.dump(side, open(os.path.join(os.path.dirname(region_path), "..", "out", "%s_side.json" % region["id"]), "w"))
-    counts = {k: int((cls == v).sum()) for k, v in dict(walk=WALK, steep=STEEP, swim=SWIM, big=BIG, slope=B_SLOPE,
+    counts = {k: int((cls == v).sum()) for k, v in dict(walk=WALK, steep=STEEP, swim=SWIM, big=BIG, bigsteep=BIG_STEEP, slope=B_SLOPE,
               structure=B_STRUCT, hole=B_HOLE, sea=B_SEA, out=OUT).items()}
-    print("grid %dx%d cells; %s" % (nr, nc, counts))
+    print("grid %dx%d cells; %s; %d cliff cells reopened by their triangles" % (nr, nc, counts, T.rescued))
     print("anchors %d (%s); pairs %d, linked %d; nodes %d, edges %d, %.1f km of path; structures %d small, %d large; file %d KB" % (
         len(anc), dict((k, sum(1 for a in anc if a["kind"] == k)) for k in sorted({a["kind"] for a in anc})),
         npairs, linked, len(nodes), len(edges), total / 1000 * 0.9144, len(small), len(big), os.path.getsize(path) // 1024))

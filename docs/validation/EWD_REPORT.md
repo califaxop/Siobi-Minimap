@@ -9,21 +9,21 @@ Every computed route is `APPROXIMATE` at best: nothing here has been walked yet.
 | Measure | Count |
 |---|---|
 | Test routes in the catalogue | 30 (28 planned offline, 1 in game only, 1 unresolved) |
-| Routes classed VERIFIED / APPROXIMATE / DIRECTION_ONLY | 0 / 9 / 19 |
-| Segments (legs) VERIFIED / APPROXIMATE / DIRECTION_ONLY | 0 / 23 / 20 |
-| Routes with a full computed path | 9 |
-| Legs walked to near the destination, then direction only | 14 |
+| Routes classed VERIFIED / APPROXIMATE / DIRECTION_ONLY | 0 / 10 / 18 |
+| Segments (legs) VERIFIED / APPROXIMATE / DIRECTION_ONLY | 0 / 25 / 19 |
+| Routes with a full computed path | 10 |
+| Legs walked to near the destination, then direction only | 15 |
 | Routing errors (the engine raised an error) | 0 |
 | Traversed / reached / false confidence / hard failures | not yet (milestone 4) |
-| Obstacles met and named by a warning within 25 yd | 55 |
+| Obstacles met and named by a warning within 25 yd | 111 |
 | **Unwarned obstacle hits (independent check)** | **0** |
 | DIRECTION_ONLY legs that carry a path | 0 |
-| The check's sensitivity: obstacles it finds on the same paths with every warning removed | 55 |
+| The check's sensitivity: obstacles it finds on the same paths with every warning removed | 111 |
 
 ## 2. Three separate measures
 
-- **Geographic coverage:** 109853 of the region's 224848 terrain cells (in Elwynn, Westfall and Duskwood) are walkable in the grid (49%); the rest are blocked slopes, buildings, holes or sea. 85 named places and sub-zones are attached to the network (549 nodes in all).
-- **Route-data coverage:** 9 of 28 planned catalogue routes have a full computed path; 19 end in direction-only guidance (honestly, with the reason).
+- **Geographic coverage:** 117592 of the region's 224848 terrain cells (in Elwynn, Westfall and Duskwood) are walkable in the grid (52%); the rest are blocked slopes, buildings, holes or sea. 86 named places and sub-zones are attached to the network (562 nodes in all).
+- **Route-data coverage:** 10 of 28 planned catalogue routes have a full computed path; 18 end in direction-only guidance (honestly, with the reason).
 - **Traversal validation:** none yet.
 
 ## 3. Per route
@@ -32,36 +32,36 @@ Lengths in yards. *Ratio* is the path length over the straight line. Coordinates
 
 | Route | Stops (how each was found) | Class | Length (ratio) | First guidance | Warnings | Unwarned |
 |---|---|---|---|---|---|---|
-| EWD-01 | Goldshire (place) → Stone Cairn Lake (subzone) | APPROXIMATE | 1370 (1.12) | Head north | CROSSING_UNVERIFIED×4, STEEP | none |
+| EWD-01 | Goldshire (place) → Stone Cairn Lake (subzone) | APPROXIMATE | 1371 (1.12) | Head north | CROSSING_UNVERIFIED×4, STEEP×3 | none |
 | EWD-02 | Sentinel Hill (place) → Saldean's Farm (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 419 (1.28) | Head east | INSIDE_STRUCTURE, STEEP×2 | none |
-| EWD-03 | Sentinel Hill (place) → The Dust Plains (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 688 (1.06) | Head south | INSIDE_STRUCTURE | none |
-| EWD-04 | Goldshire (place) → Eastvale Logging Camp (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1583 (1.08) | Head north | CROSSING_UNVERIFIED×4, INSIDE_STRUCTURE | none |
+| EWD-03 | Sentinel Hill (place) → The Dust Plains (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 687 (1.06) | Head south | INSIDE_STRUCTURE | none |
+| EWD-04 | Goldshire (place) → Eastvale Logging Camp (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1580 (1.08) | Head north | CROSSING_UNVERIFIED×4, INSIDE_STRUCTURE | none |
 | EWD-05 | Goldshire (place) → Stormwind, Elwynn (flight master) | DIRECTION_ONLY (OUTSIDE_VALIDATED_REGION) | — (straight 768) | Head northwest | OUTSIDE_VALIDATED_REGION | none |
-| EWD-06 | Darkshire (place) → Raven Hill (place) | APPROXIMATE | 2030 (1.36) | Head east | STEEP×7 | none |
-| EWD-07 | Goldshire (place) → Westbrook Garrison (place) → Furlbrow's Pumpkin Farm (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 652 (1.05); 692 (1.10) | Head west; Head northwest | CROSSING_UNVERIFIED, INSIDE_STRUCTURE×2, STEEP, ZONE_TRANSITION_UNVERIFIED | none |
-| EWD-08 | Goldshire (place) → Darkshire (place) | APPROXIMATE | 2310 (1.41) | Head north | CROSSING_UNVERIFIED×4, STEEP×3, ZONE_TRANSITION_UNVERIFIED | none |
-| EWD-09 | Brackwell Pumpkin Patch (subzone) → Ridgepoint Tower (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 628 (1.18) | Head east | CROSSING_UNVERIFIED, INSIDE_STRUCTURE, STEEP×2 | none |
-| EWD-10 | Darkshire (place) → The Hushed Bank (subzone) | APPROXIMATE | 2408 (1.36) | Head east | STEEP×7 | none |
-| EWD-11 | Northshire Abbey (place) → Goldshire (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1249 (1.98) | Head southwest | CROSSING_UNVERIFIED×4, INSIDE_STRUCTURE, STEEP×2 | none |
+| EWD-06 | Darkshire (place) → Raven Hill (place) | APPROXIMATE | 2003 (1.34) | Head east | STEEP×11 | none |
+| EWD-07 | Goldshire (place) → Westbrook Garrison (place) → Furlbrow's Pumpkin Farm (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 650 (1.05); 723 (1.15) | Head west; Head northwest | CROSSING_UNVERIFIED, INSIDE_STRUCTURE×2, STEEP×4, ZONE_TRANSITION_UNVERIFIED×2 | none |
+| EWD-08 | Goldshire (place) → Darkshire (place) | APPROXIMATE | 2310 (1.41) | Head north | CROSSING_UNVERIFIED×4, STEEP×4, ZONE_TRANSITION_UNVERIFIED | none |
+| EWD-09 | Brackwell Pumpkin Patch (subzone) → Ridgepoint Tower (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 615 (1.15) | Head east | CROSSING_UNVERIFIED, INSIDE_STRUCTURE, STEEP×2 | none |
+| EWD-10 | Darkshire (place) → The Hushed Bank (subzone) | APPROXIMATE | 2379 (1.35) | Head east | STEEP×11 | none |
+| EWD-11 | Northshire Abbey (place) → Goldshire (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1131 (1.79) | Head southwest | CROSSING_UNVERIFIED×4, INSIDE_STRUCTURE, STEEP×2 | none |
 | EWD-12 | Moonbrook → Deadmines entrance | — | — | — | in game only | — |
 | EWD-13 | Sentinel Hill (place) → Sentinel Hill, Westfall (flight master) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 102 (0.82) | Head south | INSIDE_STRUCTURE | none |
 | EWD-14 | Darkshire (place) → Darkshire, Duskwood (flight master) | APPROXIMATE | 128 (1.25) | Head east | STEEP | none |
-| EWD-15 | Twilight Grove (subzone) → Brightwood Grove (subzone) | DIRECTION_ONLY (NO_PATH) | — (straight 421) | Head east | NO_PATH | none |
-| EWD-16 | Tower of Azora (subzone) → Brackwell Pumpkin Patch (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 393 (1.18) | Head east | INSIDE_STRUCTURE, STEEP | none |
+| EWD-15 | Twilight Grove (subzone) → Brightwood Grove (subzone) | APPROXIMATE | 1022 (2.42) | Head south | LARGE_STRUCTURE, STEEP×3 | none |
+| EWD-16 | Tower of Azora (subzone) → Brackwell Pumpkin Patch (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 391 (1.17) | Head east | INSIDE_STRUCTURE, STEEP | none |
 | EWD-17 | Sentinel Hill (place) → Raven Hill (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 804 (1.06) | Head southeast | CROSSING_UNVERIFIED, INSIDE_STRUCTURE, STEEP, ZONE_TRANSITION_UNVERIFIED | none |
-| EWD-18 | Furlbrow's Pumpkin Farm (subzone) → Goldshire (place) | APPROXIMATE | 1344 (1.09) | Head east | CROSSING_UNVERIFIED, STEEP, ZONE_TRANSITION_UNVERIFIED | none |
-| EWD-19 | Darkshire (place) → Goldshire (place) | APPROXIMATE | 2311 (1.41) | Head northeast | CROSSING_UNVERIFIED×4, STEEP×3, ZONE_TRANSITION_UNVERIFIED | none |
-| EWD-20 | Goldshire (place) → Jasperlode Mine (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 800 (1.09) | Head north | CROSSING_UNVERIFIED×3, INSIDE_STRUCTURE | none |
+| EWD-18 | Furlbrow's Pumpkin Farm (subzone) → Goldshire (place) | APPROXIMATE | 1373 (1.11) | Head northeast | CROSSING_UNVERIFIED, STEEP×4, ZONE_TRANSITION_UNVERIFIED×2 | none |
+| EWD-19 | Darkshire (place) → Goldshire (place) | APPROXIMATE | 2311 (1.41) | Head northeast | CROSSING_UNVERIFIED×4, STEEP×4, ZONE_TRANSITION_UNVERIFIED | none |
+| EWD-20 | Goldshire (place) → Jasperlode Mine (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 801 (1.10) | Head north | CROSSING_UNVERIFIED×3, INSIDE_STRUCTURE | none |
 | EWD-21 | Sentinel Hill (place) → Jangolode Mine (subzone) | DIRECTION_ONLY (NO_PATH) | — (straight 761) | Head northwest | INSIDE_STRUCTURE, NO_PATH | none |
 | EWD-22 | Darkshire (place) → Roland's Doom (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 619 (1.21) | Head east | INSIDE_STRUCTURE, STEEP×2 | none |
 | EWD-23 | Goldshire → Stormwind Mountains | — | — | — | unresolved: Stormwind Mountains | — |
-| EWD-24 | Goldshire (place) → Thunder Falls (subzone) | DIRECTION_ONLY (NO_PATH) | — (straight 756) | Head west | NO_PATH, STEEP_DESTINATION | none |
-| EWD-25 | Sentinel Hill (place) → Westfall Lighthouse (subzone) | DIRECTION_ONLY (NO_PATH) | — (straight 1315) | Head southwest | INSIDE_STRUCTURE, NO_PATH, STEEP_DESTINATION | none |
-| EWD-26 | Sentinel Hill (place) → Gold Coast Quarry (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1127 (1.32) | Head south | INSIDE_STRUCTURE, STEEP×2 | none |
+| EWD-24 | Goldshire (place) → Thunder Falls (subzone) | DIRECTION_ONLY (STEEP_DESTINATION) | 826 (1.09) | Head west | CROSSING_UNVERIFIED×2, LARGE_STRUCTURE×2, STEEP×3, STEEP_DESTINATION | none |
+| EWD-25 | Sentinel Hill (place) → Westfall Lighthouse (subzone) | DIRECTION_ONLY (NO_PATH) | — (straight 1315) | Head southwest | INSIDE_STRUCTURE, NO_PATH | none |
+| EWD-26 | Sentinel Hill (place) → Gold Coast Quarry (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1125 (1.32) | Head south | INSIDE_STRUCTURE, STEEP×2 | none |
 | EWD-27 | Darkshire (place) → Manor Mistmantle (subzone) | APPROXIMATE | 300 (1.06) | Head northeast | STEEP×2 | none |
 | EWD-28 | Sentinel Hill (place) → The Great Sea (subzone) | DIRECTION_ONLY (WATER_DESTINATION) | — (straight 2061) | Head northwest | WATER_DESTINATION | none |
-| EWD-29 | Darkshire (place) → Vul'Gol Ogre Mound (subzone) | APPROXIMATE | 1480 (1.31) | Head east | STEEP×5 | none |
-| EWD-30 | Westbrook Garrison (place) → Stendel's Pond (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1649 (1.25) | Head northeast | CROSSING_UNVERIFIED×2, INSIDE_STRUCTURE, STEEP×2, ZONE_TRANSITION_UNVERIFIED×2 | none |
+| EWD-29 | Darkshire (place) → Vul'Gol Ogre Mound (subzone) | APPROXIMATE | 1459 (1.29) | Head east | STEEP×7 | none |
+| EWD-30 | Westbrook Garrison (place) → Stendel's Pond (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1643 (1.25) | Head northeast | CROSSING_UNVERIFIED×2, INSIDE_STRUCTURE, STEEP×3, ZONE_TRANSITION_UNVERIFIED×2 | none |
 
 ## 4. Known problem locations
 
@@ -71,9 +71,9 @@ None.
 
 ## 5. Data sources
 
-- Build 71309 (`wowf` branch), gen_ground 2. Terrain: 80 ADT tiles (root and obj0 files, by fileDataID, listed in `tools/validation/out/EWD_side.json`). Client tables: AreaPOI, AreaTable, TaxiNodes, TaxiPath, TaxiPathNode, LiquidType, UiMap, UiMapAssignment.
+- Build 71309 (`wowf` branch), gen_ground 3. Terrain: 80 ADT tiles (root and obj0 files, by fileDataID, listed in `tools/validation/out/EWD_side.json`). Client tables: AreaPOI, AreaTable, TaxiNodes, TaxiPath, TaxiPathNode, LiquidType, UiMap, UiMapAssignment.
 - Assumptions: slope over 50° blocks, over 40° is steep; water deeper than 1 yd is swum; a building box over 250 yd is a large structure (walkable, warned), smaller ones block at their height. Thresholds for this check: runs of at least water 3, sea 3, cliff 4, steep 8, structure 2, large 2, hole 2, outside 2 yd.
-- The router ran from the addon's own files under lua5.1: `Data/Places.lua`, `Data/Taxi.lua`, `Data/TaxiPaths.lua`, `Data/Transport.lua`, `Data/Zones.lua`, `Data/Ground_EWD.lua`, `Data/Overrides.lua`, `GroundRouting.lua`, `RouteEngine.lua`, `WorldData.lua`.
+- The router ran from the addon's own files under lua5.1: `Data/Places.lua`, `Data/Taxi.lua`, `Data/TaxiPaths.lua`, `Data/Transport.lua`, `Data/Zones.lua`, `Data/Ground_EWD.lua`, `Data/Ground_DMB.lua`, `Data/Overrides.lua`, `Data/Validation_DMB.lua`, `GroundRouting.lua`, `RouteEngine.lua`, `WorldData.lua`.
 
 ## Annotations (hand-written, 2026-12-07)
 
@@ -139,6 +139,12 @@ None.
 - A start inside a building no longer draws a line through the walls: that part is direction only.
 - The ground generator now uses the same flight masters as the tables (an unused Northshire node
   was in the network).
+- gen_ground 3 (found on region DMB, applied here too): the 4-yd squares hid narrow ramps and
+  canyon roads. A cell the coarse slope rule blocks stays open, as steep ground with a warning,
+  when the terrain's triangles (corners and centre of each square, 2-yd detail) show a walkable
+  way across it. Twilight Grove (EWD-15) is now reachable; Northshire → Goldshire (EWD-11) is
+  1.79× the straight line (was 1.98×). The independent check now reads slope from the same
+  triangles. Steep ground inside a large structure's area keeps both warnings.
 
 ### Recommended corrections (not made yet)
 
@@ -149,7 +155,8 @@ None.
 
 ### Recommendation
 
-**Not yet a gate decision.** The offline criteria hold (0 unwarned obstacle hits, 0
+**Checked offline only.** The traversal gate moved to region DMB (Durotar, Mulgore, The Barrens),
+approved 2026-12-07, because the in-game tester plays Horde. The offline criteria hold (0 unwarned obstacle hits, 0
 `DIRECTION_ONLY` legs with a line, 0 engine errors), but the gate needs the 8 traversals, which
 need the drawn routes and the test tools of milestone 4.
 

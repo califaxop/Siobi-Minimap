@@ -1,0 +1,273 @@
+{
+ "id": "DMB",
+ "name": "Durotar, Mulgore, The Barrens",
+ "build": 71309,
+ "continent": 1,
+ "wdt": "/home/user/data/nav/terrain/kalimdor.wdt",
+ "zones": {
+  "14": 1411,
+  "215": 1412,
+  "17": 1413
+ },
+ "bbox": [
+  -5143.8,
+  1808.4,
+  -7510.5,
+  2623.0
+ ],
+ "routes": [
+  {
+   "id": "DMB-01",
+   "stops": [
+    "Razor Hill",
+    "Kolkar Crag"
+   ],
+   "category": "Open terrain"
+  },
+  {
+   "id": "DMB-02",
+   "stops": [
+    "The Crossroads",
+    "The Forgotten Pools"
+   ],
+   "category": "Open terrain"
+  },
+  {
+   "id": "DMB-03",
+   "stops": [
+    "Bloodhoof Village",
+    "Winterhoof Water Well"
+   ],
+   "category": "Open terrain"
+  },
+  {
+   "id": "DMB-04",
+   "stops": [
+    "Razor Hill",
+    "Sen'jin Village"
+   ],
+   "category": "Road"
+  },
+  {
+   "id": "DMB-05",
+   "stops": [
+    "Razor Hill",
+    "Orgrimmar, Durotar"
+   ],
+   "category": "Road, city entrance"
+  },
+  {
+   "id": "DMB-06",
+   "stops": [
+    "The Crossroads",
+    "Camp Taurajo"
+   ],
+   "category": "Road"
+  },
+  {
+   "id": "DMB-07",
+   "stops": [
+    "Razor Hill",
+    "Far Watch Post",
+    "The Crossroads"
+   ],
+   "category": "River, zone transition"
+  },
+  {
+   "id": "DMB-08",
+   "stops": [
+    "Bloodhoof Village",
+    "Camp Taurajo"
+   ],
+   "category": "Zone transition, gate"
+  },
+  {
+   "id": "DMB-09",
+   "stops": [
+    "Sen'jin Village",
+    "Echo Isles"
+   ],
+   "category": "Shallow water crossing"
+  },
+  {
+   "id": "DMB-10",
+   "stops": [
+    "Ratchet",
+    "The Merchant Coast"
+   ],
+   "category": "Coast"
+  },
+  {
+   "id": "DMB-11",
+   "stops": [
+    "Valley of Trials",
+    "Razor Hill"
+   ],
+   "category": "Settlement exit"
+  },
+  {
+   "id": "DMB-12",
+   "stops": [
+    "Camp Narache",
+    "Bloodhoof Village"
+   ],
+   "category": "Settlement exit, ramp"
+  },
+  {
+   "id": "DMB-13",
+   "stops": [
+    "The Crossroads",
+    "Crossroads, The Barrens"
+   ],
+   "category": "Settlement interior"
+  },
+  {
+   "id": "DMB-14",
+   "stops": [
+    "Razor Hill",
+    "Razor Hill Barracks door"
+   ],
+   "category": "Settlement, building door",
+   "ingame": true
+  },
+  {
+   "id": "DMB-15",
+   "stops": [
+    "The Crossroads",
+    "Wailing Caverns"
+   ],
+   "category": "Enclosed entrance"
+  },
+  {
+   "id": "DMB-16",
+   "stops": [
+    "Bloodhoof Village",
+    "Thunder Bluff, Mulgore"
+   ],
+   "category": "City entrance, lift"
+  },
+  {
+   "id": "DMB-17",
+   "stops": [
+    "The Crossroads",
+    "Ratchet"
+   ],
+   "category": "Road, zone edge"
+  },
+  {
+   "id": "DMB-18",
+   "stops": [
+    "Razor Hill",
+    "Skull Rock"
+   ],
+   "category": "Cave"
+  },
+  {
+   "id": "DMB-19",
+   "stops": [
+    "Razor Hill",
+    "Thunder Ridge"
+   ],
+   "category": "Hills"
+  },
+  {
+   "id": "DMB-20",
+   "stops": [
+    "Valley of Trials",
+    "Burning Blade Coven entrance"
+   ],
+   "category": "Cave",
+   "ingame": true
+  },
+  {
+   "id": "DMB-21",
+   "stops": [
+    "Bloodhoof Village",
+    "The Venture Co. Mine"
+   ],
+   "category": "Cave"
+  },
+  {
+   "id": "DMB-22",
+   "stops": [
+    "The Crossroads",
+    "Dreadmist Peak"
+   ],
+   "category": "Steep hill"
+  },
+  {
+   "id": "DMB-23",
+   "stops": [
+    "Bloodhoof Village",
+    "Windfury Ridge"
+   ],
+   "category": "Cliffs"
+  },
+  {
+   "id": "DMB-24",
+   "stops": [
+    "Ratchet",
+    "The Tidus Stair"
+   ],
+   "category": "Cliffs, water"
+  },
+  {
+   "id": "DMB-25",
+   "stops": [
+    "Sen'jin Village",
+    "Darkspear Strand"
+   ],
+   "category": "Coast"
+  },
+  {
+   "id": "DMB-26",
+   "stops": [
+    "The Crossroads",
+    "Boulder Lode Mine"
+   ],
+   "category": "Pit, mine"
+  },
+  {
+   "id": "DMB-27",
+   "stops": [
+    "Razor Hill",
+    "Tiragarde Keep"
+   ],
+   "category": "Enclosed building"
+  },
+  {
+   "id": "DMB-28",
+   "stops": [
+    "Ratchet",
+    "The Great Sea"
+   ],
+   "category": "Water destination"
+  },
+  {
+   "id": "DMB-29",
+   "stops": [
+    "The Crossroads",
+    "The Sludge Fen"
+   ],
+   "category": "Oil field, structures"
+  },
+  {
+   "id": "DMB-30",
+   "stops": [
+    "Bloodhoof Village",
+    "Stonebull Lake"
+   ],
+   "category": "Water body"
+  }
+ ],
+ "sample": [
+  "DMB-11",
+  "DMB-04",
+  "DMB-07",
+  "DMB-18",
+  "DMB-13",
+  "DMB-02",
+  "DMB-12",
+  "DMB-08"
+ ]
+}

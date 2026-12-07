@@ -62,6 +62,12 @@
 - A start inside a building no longer draws a line through the walls: that part is direction only.
 - The ground generator now uses the same flight masters as the tables (an unused Northshire node
   was in the network).
+- gen_ground 3 (found on region DMB, applied here too): the 4-yd squares hid narrow ramps and
+  canyon roads. A cell the coarse slope rule blocks stays open, as steep ground with a warning,
+  when the terrain's triangles (corners and centre of each square, 2-yd detail) show a walkable
+  way across it. Twilight Grove (EWD-15) is now reachable; Northshire → Goldshire (EWD-11) is
+  1.79× the straight line (was 1.98×). The independent check now reads slope from the same
+  triangles. Steep ground inside a large structure's area keeps both warnings.
 
 ### Recommended corrections (not made yet)
 
@@ -72,6 +78,7 @@
 
 ### Recommendation
 
-**Not yet a gate decision.** The offline criteria hold (0 unwarned obstacle hits, 0
+**Checked offline only.** The traversal gate moved to region DMB (Durotar, Mulgore, The Barrens),
+approved 2026-12-07, because the in-game tester plays Horde. The offline criteria hold (0 unwarned obstacle hits, 0
 `DIRECTION_ONLY` legs with a line, 0 engine errors), but the gate needs the 8 traversals, which
 need the drawn routes and the test tools of milestone 4.
