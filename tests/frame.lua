@@ -57,6 +57,16 @@ Minimap._parent = MinimapCluster.MinimapContainer
 MinimapCluster.DielFrame._parent = MinimapCluster.MinimapContainer
 MinimapCluster.MinimapContainer.PlayerCoords._parent = MinimapCluster.MinimapContainer
 MinimapCluster.MinimapContainer.PlayerCoords.CoordText._parent = MinimapCluster.MinimapContainer.PlayerCoords
+-- (test 5) the day / night badge's ring (42) and sun (33), as textures; the tracking button's own art
+MOCK.ATLAS["test-diel-ring"] = { file = 4343, width = 42, height = 42, leftTexCoord = 0, rightTexCoord = 0.5, topTexCoord = 0, bottomTexCoord = 0.5 }
+MOCK.methods.GetObjectType = function(s) return rawget(s, "_type") end
+MOCK.methods.AddMaskTexture = function(s, m) s._masks = s._masks or {}; table.insert(s._masks, m) end
+local function tex(w, atlas) local t = obj(); t._type = "Texture"; t._w, t._h = w, w; if atlas then t.GetAtlas = function() return atlas end end; return t end
+DIEL_RING, DIEL_SUN = tex(42, "test-diel-ring"), tex(33)
+MinimapCluster.DielFrame.GetRegions = function() return DIEL_SUN, DIEL_RING end
+TRACK_BG, TRACK_ART = tex(17), tex(23)
+MinimapCluster.Tracking.GetRegions = function() return TRACK_BG end
+MinimapCluster.Tracking.Button.GetRegions = function() return TRACK_ART end
 
 local ns = {}
 for line in io.lines("SiobiMinimap.toc") do
@@ -159,14 +169,27 @@ test("the top: tracking, the zone's pill, the moon, one group against the top bo
   assert(near(w, L.zoneW + 16), "the name plus 8 each side: " .. w)
   -- the group: tracking | 2 | pill | 2 | moon, centred
   local g = L.topGroup
-  local tw = g.track.w
+  local tw = g.tw
   assert(near(g.x0 * 2 + g.w, 265), "centred")
   assert(near(L.isletX, g.x0 + tw + 2) and near(L.dielX - 10, L.isletX + w + 2), "2 each side")
   local cy = -(3.5 + 10)
   local tb = MinimapCluster.Tracking
   local tp = pt(tb)
   assert(tp[1] == "CENTER" and tp[2] == f and near(tp[5] * K(tb), cy) and near(tp[4] * K(tb), g.x0 + tw / 2), "tracking on the pill's middle")
-  assert(near(23 * K(tb.Button), 20 / (43 / 46)))
+  -- (test 5) in the badge's ring: the ring 20 across on the button's middle, its art cut to the sun's hole
+  assert(near(tw, 20) and L.ringFrom:find("DielFrame"), tostring(L.ringFrom))
+  assert(near(23 * K(tb.Button), 20 * (33 / 42) * 1.2 / (43 / 46)), "inside the ring")
+  local ring = L.trackRing
+  assert(ring._shown and near(ring._w, 20) and ring.t._tex == 4343 and pt(ring)[2] == f and near(pt(ring)[4], g.x0 + 10) and near(pt(ring)[5], cy))
+  assert(TRACK_BG._masks and TRACK_ART._masks and #TRACK_ART._masks == 1, "cut to a circle (once)")
+  L.PlaceChrome()
+  assert(#TRACK_ART._masks == 1 and #TRACK_BG._masks == 1, "not masked twice")
+  local mk = TRACK_ART._masks[1]
+  assert(mk._tex:find("TempPortraitAlphaMask") and near(mk._w * tb.Button:GetEffectiveScale(), 20 * 33 / 42))
+  -- (test 5) above the map's icons: the chrome a strata over the map's
+  for _, x in ipairs({ t, tb, MinimapCluster.DielFrame, ring, MinimapCluster.ZoneTextButton }) do
+    assert(x._strata == "MEDIUM", "over the map's icons")
+  end
   local d = MinimapCluster.DielFrame
   assert(near(42 * K(d), 20) and near(pt(d)[5] * K(d), cy) and near(pt(d)[4] * K(d), L.dielX))
   -- N left where it is, under the pill
@@ -217,9 +240,19 @@ test("the coordinates: gold, no box, bottom right on the bottom line (S's middle
   assert(pc._level == (f._level or 2) + 3)
 end)
 
-test("the bottom left: the add-on count, the clock, the calendar, 4 apart, 18 tall, on S's line; one font size", function()
+test("the bottom left: the clock, the calendar, the add-on count, 4 apart, 18 tall, on S's line, one border; one font size", function()
   local sl = L.slots
-  assert(#sl == 3 and sl[1][1].b == AddonCompartmentFrame and sl[2][1].b == TimeManagerClockButton and sl[3][1].b == GameTimeFrame, "count, clock, calendar")
+  assert(#sl == 3 and sl[1][1].b == TimeManagerClockButton and sl[2][1].b == GameTimeFrame and sl[3][1].b == AddonCompartmentFrame, "clock, calendar, count")
+  for _, x in ipairs({ TimeManagerClockButton, GameTimeFrame, AddonCompartmentFrame }) do assert(x._strata == "MEDIUM") end
+  -- one border: the count's art round the clock (filled), over the calendar (hollow: its own covered)
+  local bc, bk = L.bezels.clock, L.bezels.cal
+  assert(bc._shown and bc.p[9]._shown and bc.p[1]._tex == 4242 and near(bc._w, sl[1].w) and near(bc._h, 18), "round the clock")
+  assert(pt(bc)[2] == f and near(pt(bc)[4], sl[1].x + sl[1].w / 2) and near(pt(bc)[5], 16) and bc._level == (f._level or 2) + 3)
+  local H = 18 / (36 / 44)
+  assert(near(bc.p[1]._w, 0.3 * H) and near(pt(bc.p[1])[4], -(H - 18) / 2) and near(bc.p[1]._coords[2], 0.25 + 0.25 * 0.3), "its corner")
+  assert(bk._shown and not bk.p[9]._shown and near(bk._w, 18) and bk._level == (f._level or 2) + 6, "over the calendar, hollow: " .. tostring(bk._shown) .. " " .. tostring(bk._w) .. " " .. tostring(bk._level))
+  assert(not L.bezels.fold._shown)
+  assert(near(TimeManagerClockButton._w * K(TimeManagerClockButton), sl[1].w) and sl[1].w > 12 + 1, "the clock's text 6 in from its ends")
   assert(near(sl[1].x, 3.5 + 4))
   assert(near(sl[2].x, sl[1].x + sl[1].w + 4) and near(sl[3].x, sl[2].x + sl[2].w + 4), "4 apart")
   local S = L.compass[3]
@@ -252,20 +285,23 @@ end)
 
 test("Hereabouts' fold: a slot after the calendar's, 4 apart, 18 square; given back, the row closes up", function()
   local slot = SiobiMinimap.SetFoldSlot(true)
-  assert(slot == L.slot and slot._shown and #L.slots == 4)
+  assert(slot == L.slot and slot._shown and #L.slots == 4 and slot.siobiBezel and slot._strata == "MEDIUM")
+  local bf = L.bezels.fold
+  local k = L.shrink
+  assert(bf._shown and bf.p[9]._shown and near(bf._w, 18 * k) and near(pt(bf)[4], L.slots[4].x + 9 * k) and bf._level == (f._level or 2) + 3, "the fold's border, under it")
   local s4 = L.slots[4]
-  assert(near(s4.x, L.slots[3].x + L.slots[3].w + 4) and near(slot._w, 18) and near(slot._h, 18))
+  assert(near(s4.x, L.slots[3].x + L.slots[3].w + 4 * k) and near(slot._w, 18 * k) and near(slot._h, 18 * k))
   local p = pt(slot)
-  assert(p[1] == "CENTER" and p[2] == f and p[3] == "BOTTOMLEFT" and near(p[4], s4.x + 9) and near(p[5], 16))
+  assert(p[1] == "CENTER" and p[2] == f and p[3] == "BOTTOMLEFT" and near(p[4], s4.x + 9 * k) and near(p[5], 16))
   assert(SiobiMinimap.SetFoldSlot(true) == slot, "asked again: the same")
-  assert(SiobiMinimap.SetFoldSlot(false) == nil and not slot._shown and #L.slots == 3)
+  assert(SiobiMinimap.SetFoldSlot(false) == nil and not slot._shown and #L.slots == 3 and not bf._shown)
 end)
 
 test("mail: beside the calendar in its slot while there's mail; too wide, the row shrinks before S", function()
   local mail = MinimapCluster.IndicatorFrame.MailFrame
   mail._shown = true
   L.PlaceChrome()
-  assert(#L.slots == 3 and #L.slots[3] == 2 and L.slots[3][2].b == MinimapCluster.IndicatorFrame)
+  assert(#L.slots == 3 and #L.slots[2] == 2 and L.slots[2][2].b == MinimapCluster.IndicatorFrame, #L.slots .. " " .. #L.slots[2])
   SiobiMinimap.SetFoldSlot(true)
   GameTimeFrame.StateTexture._w = 120
   L.PlaceChrome()
@@ -273,7 +309,7 @@ test("mail: beside the calendar in its slot while there's mail; too wide, the ro
   GameTimeFrame.StateTexture._w = 23
   mail._shown = false
   SiobiMinimap.SetFoldSlot(false)
-  assert(#L.slots[3] == 1 and L.shrink == 1)
+  assert(#L.slots[2] == 1 and L.shrink == 1)
 end)
 
 test("hover: only the zoom buttons come and go (with a short delay); the border a touch warmer; nothing dims", function()

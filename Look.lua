@@ -3,7 +3,8 @@
 -- at the map's bottom edge (Hereabouts' sections start right under it when its list is attached).
 -- Inside the border, against its top: one group, the tracking button, the zone's name on a pill cut
 -- from the add-on button's own art, the sun / moon (over N, which stays in the lip underneath).
--- Along the bottom, on S's line: the add-on count, the clock, the calendar (mail beside it), and
+-- Along the bottom, on S's line: the clock, the calendar (mail beside it), the add-on count (each in
+-- the count's border, test 5), and
 -- Hereabouts' fold button when it asks for the slot (SetFoldSlot) at the left; the coordinates at the
 -- right, the zoom buttons over them while the cursor is on the map. Hereabouts' gear can have a slot
 -- inside the top-right corner (SetGearSlot). The count, the clock and the coordinates share one font
@@ -42,7 +43,29 @@ local ZONE_SIZE = 14              -- the zone's font size
 local COORD_SIZE = 11             -- the coordinates' font size
 local COORD_H = 12                -- their line, tall (the zoom buttons sit above it)
 local S_LIFT = 4                  -- S (and the lip's bottom) this much higher: clear of the divider
+local EDGE = 0.3                  -- (test 5) the row's border: its corners this much of the count's art
+local CLOCK_PAD = 6               -- the clock's text in from its border's ends
+local RING_INNER = 33 / 42        -- the day / night badge's sun inside its ring (when only the ring is found)
+local TRACK_ART = 1.2             -- the tracking button's art, past the ring's hole (its own edge cut off)
+local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 L.ROW, L.TINT, L.ISLET_H = ROW, TINT, ISLET_H
+
+-- (test 5) the chrome one strata above the map and its icons (pins, party, quest marks are the map's
+-- children): the zone, the buttons and the coordinates are never covered
+local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4 }
+local STRATA_NAMES = { "BACKGROUND", "LOW", "MEDIUM", "HIGH" }
+function L.Strata()
+  local i = 2
+  for _, x in ipairs({ _G.Minimap, B.frame, MinimapCluster }) do
+    local st = x and x.GetFrameStrata and x:GetFrameStrata()
+    if st and STRATA[st] then i = math.max(i, STRATA[st]) end
+  end
+  return STRATA_NAMES[math.min(i + 1, 4)]
+end
+local function Lift(fr, level)
+  if fr.SetFrameStrata then fr:SetFrameStrata(L.strata) end
+  fr:SetFrameLevel(level)
+end
 
 local function Eff(r)
   if not (r and r.GetEffectiveScale) then return 1 end
@@ -273,6 +296,115 @@ local function PaintIslet(t)
   return 2 * (cw - m)
 end
 
+-- (test 5) the bottom row's border, the same round each button: the count's art (the pill's), in nine:
+-- corners EDGE of the art, the edges and the middle stretched; `hollow` leaves the middle out (laid
+-- over the calendar, it covers the calendar's own border). The count is that art already.
+local function MakeBezel(f, name)
+  local z = CreateFrame("Frame", name, f)
+  z.p = {}
+  for i = 1, 9 do z.p[i] = z:CreateTexture(nil, "BORDER") end
+  z:Hide()
+  return z
+end
+local function PaintBezel(z, w, h, hollow)
+  local art = L.art
+  if not art then z:Hide(); return false end
+  local H = h / art.fill
+  local W = H * art.asp
+  local my, mx = (H - h) / 2, (W - W * art.fill) / 2
+  local cy, cx = EDGE * H, EDGE * W
+  local du, dv = (art.r - art.l) * EDGE, (art.b - art.t) * EDGE
+  local u1, u2, v1, v2 = art.l + du, art.r - du, art.t + dv, art.b - dv
+  local p = z.p
+  for i = 1, 9 do p[i]:SetTexture(art.file); p[i]:ClearAllPoints(); p[i]:Show() end
+  z:SetSize(w, h)
+  -- corners: 1 TL, 2 TR, 3 BL, 4 BR
+  p[1]:SetSize(cx, cy); p[1]:SetPoint("TOPLEFT", z, "TOPLEFT", -mx, my); p[1]:SetTexCoord(art.l, u1, art.t, v1)
+  p[2]:SetSize(cx, cy); p[2]:SetPoint("TOPRIGHT", z, "TOPRIGHT", mx, my); p[2]:SetTexCoord(u2, art.r, art.t, v1)
+  p[3]:SetSize(cx, cy); p[3]:SetPoint("BOTTOMLEFT", z, "BOTTOMLEFT", -mx, -my); p[3]:SetTexCoord(art.l, u1, v2, art.b)
+  p[4]:SetSize(cx, cy); p[4]:SetPoint("BOTTOMRIGHT", z, "BOTTOMRIGHT", mx, -my); p[4]:SetTexCoord(u2, art.r, v2, art.b)
+  -- edges: 5 top, 6 bottom, 7 left, 8 right; 9 the middle
+  local function span(t, a, pa, b, pb, l, r, tp, bt)
+    t:SetPoint("TOPLEFT", a, pa); t:SetPoint("BOTTOMRIGHT", b, pb); t:SetTexCoord(l, r, tp, bt)
+  end
+  span(p[5], p[1], "TOPRIGHT", p[2], "BOTTOMLEFT", u1, u2, art.t, v1)
+  span(p[6], p[3], "TOPRIGHT", p[4], "BOTTOMLEFT", u1, u2, v2, art.b)
+  span(p[7], p[1], "BOTTOMLEFT", p[3], "TOPRIGHT", art.l, u1, v1, v2)
+  span(p[8], p[2], "BOTTOMLEFT", p[4], "TOPRIGHT", u2, art.r, v1, v2)
+  span(p[9], p[1], "BOTTOMRIGHT", p[4], "TOPLEFT", u1, u2, v1, v2)
+  p[9]:SetShown(not hollow)
+  z:Show()
+  return true
+end
+-- a bezel round an item placed at (cx, cy) from our bottom left, w x h in our units
+local function Bezel(f, key, cx, cy, w, h, hollow, level)
+  local z = L.bezels[key]
+  if not PaintBezel(z, w, h, hollow) then return end
+  z:ClearAllPoints()
+  z:SetPoint("CENTER", f, "BOTTOMLEFT", cx, cy)
+  Lift(z, level)
+end
+
+-- (test 5) the tracking button in the day / night badge's ring: the ring read from the badge at run
+-- time (its widest texture; the next widest, the sun, gives the hole), the button's own art cut to a
+-- circle inside it. Not found: the button as it is.
+local function DielRing()
+  local d = MinimapCluster and MinimapCluster.DielFrame
+  if not (d and d.GetRegions) then return nil end
+  local list = {}
+  local function scan(fr) for _, r in ipairs({ fr:GetRegions() }) do list[#list + 1] = r end end
+  scan(d)
+  if d.GetChildren then
+    for _, c in ipairs({ d:GetChildren() }) do if type(c) == "table" and c.GetRegions then scan(c) end end
+  end
+  local best, second, bw, sw = nil, nil, 0, 0
+  for _, r in ipairs(list) do
+    if type(r) == "table" and r.GetObjectType and r:GetObjectType() == "Texture" then
+      local w = Num(r:GetWidth()) or 0
+      if w > bw then second, sw, best, bw = best, bw, r, w
+      elseif w > sw then second, sw = r, w end
+    end
+  end
+  local art = best and bw > 0 and ArtOf(best, 1, "DielFrame") or nil
+  if not art then return nil end
+  art.inner = (second and sw > 0 and sw < bw) and sw / bw or RING_INNER
+  art.size = math.min(1, bw / (Num(d:GetWidth()) or bw))
+  return art
+end
+local function RingTracking(f, fe, track, cx, cy, d, level)
+  local ring, z = L.ring, L.trackRing
+  z.t:SetTexture(ring.file); z.t:SetTexCoord(ring.l, ring.r, ring.t, ring.b)
+  z:SetSize(d, d)
+  z:ClearAllPoints()
+  z:SetPoint("CENTER", f, "TOPLEFT", cx, cy)
+  Lift(z, level + 2)
+  z:Show()
+  local hole = d * ring.inner
+  L.trackMasks = L.trackMasks or {}
+  for _, fr in ipairs({ track.b, track.art }) do
+    if fr and fr.CreateMaskTexture and fr.GetRegions then
+      local mk = L.trackMasks[fr]
+      if not mk then
+        mk = fr:CreateMaskTexture()
+        mk:SetTexture(MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mk.done = {}
+        L.trackMasks[fr] = mk
+      end
+      local k = fe / Eff(fr)
+      mk:SetSize(hole * k, hole * k)
+      mk:ClearAllPoints()
+      mk:SetPoint("CENTER", track.art, "CENTER", 0, 0)
+      for _, r in ipairs({ fr:GetRegions() }) do
+        if type(r) == "table" and r ~= mk and r.AddMaskTexture and not mk.done[r]
+          and r.GetObjectType and r:GetObjectType() == "Texture" then
+          mk.done[r] = true
+          r:AddMaskTexture(mk)
+        end
+      end
+    end
+  end
+end
+
 function L.UpdateZone()
   local t = L.islet
   if not t then return end
@@ -311,7 +443,7 @@ function L.PlaceCoords()
   end
   if text.SetShadowOffset then text:SetShadowOffset(1, -1); text:SetShadowColor(0, 0, 0, 1) end
   text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-  if pc.SetFrameStrata then pc:SetFrameStrata(f:GetFrameStrata() or "LOW") end
+  if pc.SetFrameStrata then pc:SetFrameStrata(L.strata or f:GetFrameStrata() or "LOW") end
   pc:SetFrameLevel(f:GetFrameLevel() + 3)
 end
 -- (Square.lua) how far above their corner spot: the zoom buttons over the coordinates; the queue
@@ -384,7 +516,7 @@ local function MeasureClock(it, fe)
       tw = Num(L.measure:GetStringWidth()) or tw
     end
   end
-  it.ownW = tw + 4 * fe / ce
+  it.ownW = tw + 2 * CLOCK_PAD * fe / ce
   it.ownH = ROW * fe / ce
   it.w = it.ownW * ce / fe
   it.r, it.dx, it.dy = 1, 0, 0
@@ -406,7 +538,7 @@ local function Put(f, it, corner, cx, cy, s, level)
   local k = Eff(b) / Eff(f)
   b:ClearAllPoints()
   b:SetPoint("CENTER", f, corner, cx / k - (it.dx or 0), cy / k - (it.dy or 0))
-  b:SetFrameLevel(level)
+  Lift(b, level)
   if it.art and it.art ~= b and it.art.SetFrameLevel then it.art:SetFrameLevel(level + 1) end
   L.chrome[#L.chrome + 1] = b
 end
@@ -417,9 +549,12 @@ local function PlaceTop(f, fe, level)
   local t = L.islet
   local c = MinimapCluster
   local track = type(c.Tracking) == "table" and { b = c.Tracking, art = type(c.Tracking.Button) == "table" and c.Tracking.Button or c.Tracking, fill = 43 / 46 } or nil
-  if track then Measure(track, fe, ISLET_H) end
   local diel = c.DielFrame
-  local tw, dw = track and track.w or 0, diel and ISLET_H or 0
+  L.ring = L.ring or (diel and DielRing()) or nil
+  L.ringFrom = L.ring and L.ring.from or "none: the button's own"
+  local ringD = L.ring and ISLET_H * L.ring.size
+  if track then Measure(track, fe, ringD and ringD * L.ring.inner * TRACK_ART or ISLET_H) end
+  local tw, dw = track and (ringD or track.w) or 0, diel and ISLET_H or 0
   local icons = tw + dw + (track and ISLET_GAP or 0) + (diel and ISLET_GAP or 0)
   local inner = ns.OUTER - 2 * (ns.LINE + ns.PAD + CORNER_ROOM)
   local least = PaintIslet(t)
@@ -434,8 +569,11 @@ local function PlaceTop(f, fe, level)
   local x = x0
   if track then
     Put(f, track, "TOPLEFT", x + tw / 2, cy, 1, level)
+    if ringD then RingTracking(f, fe, track, x + tw / 2, cy, ringD, level) end
     x = x + tw + ISLET_GAP
   end
+  if not (track and ringD) then L.trackRing:Hide() end
+  Lift(t, f:GetFrameLevel() + 3)
   t:ClearAllPoints()
   t:SetPoint("TOPLEFT", f, "TOPLEFT", x, -top)
   L.isletX, L.isletW = x, w
@@ -447,11 +585,11 @@ local function PlaceTop(f, fe, level)
     local k = Eff(diel) / fe
     diel:ClearAllPoints()
     diel:SetPoint("CENTER", f, "TOPLEFT", (x + dw / 2) / k, cy / k)
-    diel:SetFrameLevel(level)
+    Lift(diel, level)
     L.chrome[#L.chrome + 1] = diel
     L.dielX = x + dw / 2
   end
-  L.topGroup = { x0 = x0, w = total, track = track }
+  L.topGroup = { x0 = x0, w = total, track = track, tw = tw }
   -- Blizzard's zone button over the pill, its size
   local zb = c.ZoneTextButton
   if zb then
@@ -460,7 +598,7 @@ local function PlaceTop(f, fe, level)
     zb:ClearAllPoints()
     zb:SetPoint("TOPLEFT", t, "TOPLEFT", 0, 0)
     zb:SetSize(w * k, ISLET_H * k)
-    zb:SetFrameLevel(f:GetFrameLevel() + 4)
+    Lift(zb, f:GetFrameLevel() + 4)
   end
   -- Hereabouts' gear's slot: inside the top-right corner, inset like the row
   if L.gearSlot then
@@ -468,26 +606,28 @@ local function PlaceTop(f, fe, level)
     L.gearSlot:SetSize(h, h)
     L.gearSlot:ClearAllPoints()
     L.gearSlot:SetPoint("CENTER", f, "TOPRIGHT", -(ns.LINE + ns.PAD + h / 2), -(ns.LINE + ns.PAD + h / 2))
-    L.gearSlot:SetFrameLevel(level)
+    Lift(L.gearSlot, level)
     L.gearSlot:SetShown(L.gearOn and true or false)
   end
 end
 
--- the bottom left, on the bottom line: the add-on count, the clock, the calendar (mail beside it),
--- the fold's slot; the same gap between them; shrunk rather than reach S
+-- the bottom left, on the bottom line: the clock, the calendar (mail beside it), the add-on count,
+-- the fold's slot; the same gap between them; shrunk rather than reach S. (test 5) Each in the
+-- same border: the count's own art; round the clock and the fold's slot, over the calendar's own.
 local function PlaceBottom(f, fe, level)
   local slots = {}
-  local ac = Compartment()
-  if ac then Measure(ac, fe, ROW); slots[#slots + 1] = { ac } end
   local clock = _G.TimeManagerClockButton
-  if clock then local it = { b = clock, clock = true }; MeasureClock(it, fe); slots[#slots + 1] = { it } end
+  if clock then local it = { b = clock, clock = true, bezel = "clock" }; MeasureClock(it, fe); slots[#slots + 1] = { it } end
   local cal = {}
   local gt = _G.GameTimeFrame
-  if gt then local it = { b = gt, art = type(gt.StateTexture) == "table" and gt.StateTexture or gt, fill = 44 / 46 }; Measure(it, fe, ROW); cal[#cal + 1] = it end
+  if gt then local it = { b = gt, art = type(gt.StateTexture) == "table" and gt.StateTexture or gt, fill = 44 / 46, bezel = "cal", hollow = true }; Measure(it, fe, ROW); cal[#cal + 1] = it end
   local ind, mail = Mail()
   if mail then Measure(mail, fe, ROW); cal[#cal + 1] = mail end
   if #cal > 0 then slots[#slots + 1] = cal end
-  if L.foldOn and L.slot then slots[#slots + 1] = { { b = L.slot, slot = true, w = ROW } } end
+  local ac = Compartment()
+  if ac then Measure(ac, fe, ROW); slots[#slots + 1] = { ac } end
+  if L.foldOn and L.slot then slots[#slots + 1] = { { b = L.slot, slot = true, w = ROW, bezel = "fold" } } end
+  for _, z in pairs(L.bezels) do z:Hide() end
   local total = 0
   for _, sl in ipairs(slots) do
     for i, it in ipairs(sl) do total = total + it.w + (i > 1 and SUB_GAP or 0) end
@@ -506,6 +646,7 @@ local function PlaceBottom(f, fe, level)
       if i > 1 then x = x + SUB_GAP * s end
       local w = it.w * s
       Put(f, it, "BOTTOMLEFT", x + w / 2, cy, s, level)
+      if it.bezel then Bezel(f, it.bezel, x + w / 2, cy, w * (it.fill or 1), ROW * s, it.hollow, it.hollow and level + 2 or level - 1) end
       it.x, it.wPlaced = x, w
       L.items[#L.items + 1] = it
       x = x + w
@@ -545,6 +686,7 @@ end
 local function PlaceItems(f)
   local fe = Eff(f)
   local level = f:GetFrameLevel() + 4
+  L.strata = L.Strata()
   L.chrome = {}
   PlaceTop(f, fe, level)
   local mark = #L.chrome
@@ -686,6 +828,13 @@ function L.Start(m)
   L.slot = CreateFrame("Frame", "SiobiMinimapFoldSlot", f)
   L.slot:SetSize(ROW, ROW)
   L.slot:Hide()
+  L.slot.siobiBezel = true     -- (test 5) we draw its border: Hereabouts' +/- goes bare on it
+  L.bezels = { clock = MakeBezel(f, "SiobiMinimapClockBorder"), cal = MakeBezel(f, "SiobiMinimapCalendarBorder"),
+    fold = MakeBezel(f, "SiobiMinimapFoldBorder") }
+  L.trackRing = CreateFrame("Frame", "SiobiMinimapTrackingRing", f)
+  L.trackRing.t = L.trackRing:CreateTexture(nil, "OVERLAY")
+  L.trackRing.t:SetAllPoints()
+  L.trackRing:Hide()
   L.gearSlot = CreateFrame("Frame", "SiobiMinimapGearSlot", f)
   L.gearSlot:SetSize(ROW, ROW)
   L.gearSlot:Hide()

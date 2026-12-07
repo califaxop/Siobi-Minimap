@@ -11,7 +11,7 @@ ns.LINE = 4.5          -- the border, across (Media/Border.tga: Hereabouts' bron
 ns.PAD = 4              -- the header's buttons, the sun and the zoom buttons: this far clear of the border
 
 -- look (1.2.0): "frame" (the default): the map as the player frame's well, a map window: the zone on an
--- pill (the calendar button's border art) at the top over N, tracking and the moon against it; count, clock, calendar, fold at the bottom left on S's line, compass letters in the lip, the zoom buttons only while hovered (Look.lua);
+-- pill (the calendar button's border art) at the top over N, tracking and the moon against it; clock, calendar, count, fold at the bottom left on S's line, one border, compass letters in the lip, the zoom buttons only while hovered (Look.lua);
 -- "header": 1.1.0's header across the top, the clock's plate and the coordinates' box
 ns.DEFAULTS = { enabled = true, buttonsInMenu = true, look = "frame" }
 
