@@ -111,7 +111,7 @@ local function Compute()
         s.offRoute = prog and prog.off > OFF_ROUTE or nil
         s.guidance = ns.Route.Guidance(plan, px, py, (not s.offRoute) and prog or nil)
         s.warnings = ns.Route.Ahead(plan, prog, AHEAD)
-        if plan.partial then s.reason = plan.legs[2].reason end
+        s.startReason, s.endReason = plan.startReason, plan.endReason
       else
         s.warnings = plan.warnings
       end
@@ -134,14 +134,18 @@ function N.StatusLines(s)
   elseif s.conf == N.CONF.VERIFIED then
     L[#L + 1] = "Ground route: Verified"
   elseif s.routeLeft then
-    L[#L + 1] = "Ground route: Approximate, then direction only — " .. (T[s.reason] or tostring(s.reason))
+    local parts = {}
+    if s.startReason then parts[#parts + 1] = "direction only at first (" .. (T[s.startReason] or s.startReason) .. ")" end
+    parts[#parts + 1] = "approximate"
+    if s.endReason then parts[#parts + 1] = "direction only at the end (" .. (T[s.endReason] or s.endReason) .. ")" end
+    L[#L + 1] = "Ground route: " .. table.concat(parts, ", then ")
   else
     L[#L + 1] = "Ground route: Direction only" .. (s.reason and (" — " .. (T[s.reason] or s.reason)) or "")
   end
   if s.guidance then L[#L + 1] = "Next guidance: " .. s.guidance.text .. (s.offRoute and " (off the route)" or "") end
   local n = 0
   for _, w in ipairs(s.warnings or {}) do
-    if w.code ~= s.reason and n < 3 then n = n + 1; L[#L + 1] = "Warning: " .. (w.text or w.code) end
+    if w.code ~= s.reason and w.code ~= s.startReason and w.code ~= s.endReason and n < 3 then n = n + 1; L[#L + 1] = "Warning: " .. (w.text or w.code) end
   end
   if s.note then L[#L + 1] = "Note: " .. s.note end
   if not s.navigating then L[#L + 1] = "(guidance stopped: /smm nav start)" end

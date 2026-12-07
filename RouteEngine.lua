@@ -160,11 +160,22 @@ function E.Plan(cont, sx, sy, tx, ty)
   end
 
   if not pts then
-    return DirectionOnly(cont, sx, sy, tx, ty, "NO_PATH")
+    local plan = DirectionOnly(cont, sx, sy, tx, ty, "NO_PATH")
+    -- say what else is known about either end (a building, a cave, an island)
+    for _, at in ipairs({ { S, sx, sy }, { T, tx, ty } }) do
+      local L = at[1]
+      if L.snapped then
+        table.insert(plan.warnings, { code = L.reason, x = at[2], y = at[3], severity = "caution", text = G.TEXT[L.reason] })
+      end
+    end
+    return plan
   end
 
   -- the walk starts and ends at the points themselves (the grid walk ends at cell centres)
-  if Dist(sx, sy, pts[1], pts[2]) > 0.5 then table.insert(pts, 1, sy); table.insert(pts, 1, sx)
+  if S.snapped then
+    -- you're inside a structure (or a hole): the walk starts at open ground nearby, and the way
+    -- there is direction only, never a line through the walls
+  elseif Dist(sx, sy, pts[1], pts[2]) > 0.5 then table.insert(pts, 1, sy); table.insert(pts, 1, sx)
   else pts[1], pts[2] = sx, sy end
   if T.snapped then
     -- the destination itself isn't reachable on the grid: the walk ends at the nearest walkable
@@ -181,17 +192,26 @@ function E.Plan(cont, sx, sy, tx, ty)
     conf = CONF.APPROXIMATE, cont = cont, region = R.region, from = { x = sx, y = sy }, to = { x = tx, y = ty },
     points = pts, length = length, cost = cost, straight = straight, bearing = deg, compass = compass,
     warnings = warnings, nodes = nodes,
-    legs = { { mode = "walk", conf = CONF.APPROXIMATE, from = { x = sx, y = sy },
+    legs = { { mode = "walk", conf = CONF.APPROXIMATE, from = { x = pts[1], y = pts[2] },
       to = { x = pts[#pts - 1], y = pts[#pts] }, length = length, warnings = warnings } },
   }
+  if S.snapped then
+    table.insert(warnings, 1, { code = S.reason, x = sx, y = sy, severity = "break", text = G.TEXT[S.reason], atStart = true })
+    table.insert(plan.legs, 1, { mode = "direction", conf = CONF.DIRECTION_ONLY, from = { x = sx, y = sy },
+      to = { x = pts[1], y = pts[2] }, length = Dist(sx, sy, pts[1], pts[2]), reason = S.reason })
+    plan.conf = CONF.DIRECTION_ONLY
+    plan.partial = true
+    plan.startReason = S.reason
+  end
   if T.snapped then
     local ex, ey = pts[#pts - 1], pts[#pts]
     local w = { code = T.reason, x = ex, y = ey, severity = "break", text = G.TEXT[T.reason] }
     table.insert(warnings, w)
-    plan.legs[2] = { mode = "direction", conf = CONF.DIRECTION_ONLY, from = { x = ex, y = ey }, to = { x = tx, y = ty },
+    plan.legs[#plan.legs + 1] = { mode = "direction", conf = CONF.DIRECTION_ONLY, from = { x = ex, y = ey }, to = { x = tx, y = ty },
       length = Dist(ex, ey, tx, ty), reason = T.reason }
     plan.conf = CONF.DIRECTION_ONLY     -- the route's class is its weakest leg (§2)
     plan.partial = true
+    plan.endReason = T.reason
   end
   return plan
 end

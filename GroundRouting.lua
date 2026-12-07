@@ -121,12 +121,17 @@ function G.Warnings(R, pts)
   local cells = {}
   for i = 1, #pts - 2, 2 do Raster(R, pts[i], pts[i + 1], pts[i + 2], pts[i + 3], cells) end
   local W, blocked = {}, false
+  -- a warning covers a stretch: (x, y) where it starts, (x2, y2) where it ends
   local function add(code, cell)
     for _, w in ipairs(W) do
-      if w.code == code and (w.x - cell.x) ^ 2 + (w.y - cell.y) ^ 2 < 900 then return end
+      if w.code == code and ((w.x2 - cell.x) ^ 2 + (w.y2 - cell.y) ^ 2 < 900) then return w end
     end
-    W[#W + 1] = { code = code, x = cell.x, y = cell.y, severity = "caution", text = G.TEXT[code] }
+    local w = { code = code, x = cell.x, y = cell.y, x2 = cell.x, y2 = cell.y, severity = "caution", text = G.TEXT[code] }
+    W[#W + 1] = w
+    return w
   end
+  local function extend(w, cell) if w then w.x2, w.y2 = cell.x, cell.y end end
+  local swimW, steepW, bigW
   local swimStart, steepRun, prevZone, bigRun = nil, 0, nil, false
   for i, cell in ipairs(cells) do
     local cls, z = G.Cell(R, cell.r, cell.c)
@@ -134,23 +139,26 @@ function G.Warnings(R, pts)
     if cls == SWIM then
       if not swimStart then
         swimStart = cell
-        add("CROSSING_UNVERIFIED", cell)
+        swimW = add("CROSSING_UNVERIFIED", cell)
       end
-      if NearClass(R, cell.r, cell.c, B_STRUCT, 2) then add("STRUCTURE_AT_CROSSING", swimStart) end
+      extend(swimW, cell)
+      if NearClass(R, cell.r, cell.c, B_STRUCT, 2) then extend(add("STRUCTURE_AT_CROSSING", swimStart), cell) end
     else
-      swimStart = nil
+      swimStart, swimW = nil, nil
     end
     if cls == STEEP then
       steepRun = steepRun + 1
-      if steepRun == 2 then add("STEEP", cell) end
+      if steepRun == 1 then steepW = add("STEEP", cell) end     -- one cell is enough (a single quad can be over 50°)
+      extend(steepW, cell)
     else
-      steepRun = 0
+      steepRun, steepW = 0, nil
     end
     if cls == BIG then
-      if not bigRun then add("LARGE_STRUCTURE", cell) end
+      if not bigRun then bigW = add("LARGE_STRUCTURE", cell) end
+      extend(bigW, cell)
       bigRun = true
     else
-      bigRun = false
+      bigRun, bigW = false, nil
     end
     if prevZone and z > 0 and prevZone > 0 and z ~= prevZone then add("ZONE_TRANSITION_UNVERIFIED", cell) end
     if z > 0 then prevZone = z end

@@ -154,12 +154,12 @@ and EWD-08. **Status: Not run.** A screenshot is never counted as traversal.
 |---|---|---|
 | Coordinate transforms (vs UiMapAssignment; minimap four corners × two modes) | M2 / M4 | **Pass (offline, 2026-12-07)** for map↔world, bearing, compass, facing (with the in-game walk's numbers), minimap offsets fixed/rotating. Minimap corners and UiMapAssignment comparison: M4 |
 | Waypoint CRUD and persistence | M2 | **Pass (offline, 2026-12-07)**, incl. a second character, arrival, the click handler's modifiers and combat deferral |
-| Generated data integrity (sources, IDs, ends; no `DIRECTION_ONLY` edges or geometry in data; no ground data outside approved regions) | M3 | Not run |
-| Dijkstra and availability (unverified never routed) | M3 | Not run |
-| Ground classes and labels (`VERIFIED` / `APPROXIMATE` / `DIRECTION_ONLY`); route class = weakest segment; guidance always returned | M3 / M4 | Not run |
-| Independent obstacle check (every water / structure / steep hit on a path has its warning) | M3 / Gate | Not run |
+| Generated data integrity (sources, IDs, ends; no `DIRECTION_ONLY` edges or geometry in data; no ground data outside approved regions) | M3 | **Pass (offline, 2026-12-07)**: every record has a source (0 dropped at load); the generator refuses regions not in `approved.json` |
+| Dijkstra and availability (unverified never routed) | M3 / M5 | Ground Dijkstra: **pass (offline, 2026-12-07)**. Flights and boats aren't routed before M5, so availability is tested there |
+| Ground classes and labels (`VERIFIED` / `APPROXIMATE` / `DIRECTION_ONLY`); route class = weakest segment; guidance always returned | M3 / M4 | **Pass (offline, 2026-12-07)** for M3: classes, weakest leg, never `VERIFIED` by itself, guidance on every plan incl. nonsense coordinates. Labels on the map: M4 |
+| Independent obstacle check (every water / structure / steep hit on a path has its warning) | M3 / Gate | **Pass (offline, 2026-12-07)**: 28 catalogue routes, 0 unwarned of 55 obstacles met (`tools/validate_region.py`) |
 | Renderer: no `Line` regions for `DIRECTION_ONLY` | M4 | Not run |
 | Transport state machine (all transitions, never auto-boarded) | M5 | Not run |
 | Time records (estimate / calibrated / measured display) | M5 | Not run |
-| Coverage computation | M3 | Not run |
+| Coverage computation | M3 | **Pass (offline, 2026-12-07)** (`GetCoverage`, `/smm nav coverage`) |
 | API contract (API 4 unchanged; API 5 incl. `SetDestination` candidates) | M2 / M6 | **Pass (offline, 2026-12-07)** for M2 |

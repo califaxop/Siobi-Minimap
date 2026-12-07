@@ -128,7 +128,8 @@ T{ estimate = nil,        -- seconds, computed at runtime from length ÷ assumed
 
 **Flight edges**
 
-- `TaxiPath` From → To between included flight masters, without dock stops: 313 plain paths.
+- `TaxiPath` From → To between included flight masters, without dock stops: **296** flight edges
+  (74 flight masters; build 71309).
 - Geometry comes from `TaxiPathNode`, simplified to about 10 yd error. `length` is measured along
   it.
 

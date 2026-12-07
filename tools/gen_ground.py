@@ -27,7 +27,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 import adt
 
-VERSION = "gen_ground 1"
+VERSION = "gen_ground 2"
 U = adt.UNIT
 CELL = 2 * U
 SLOPE_BLOCK, SLOPE_STEEP = 50.0, 40.0
@@ -164,7 +164,7 @@ def build_grid(T, zones, top):
     ztop = np.vectorize(lambda v: zidx.get(toparea.get(int(v), 0), 0))(area)
     cls[:] = WALK
     cls[any_steep] = STEEP
-    cls[wet_n >= 2] = SWIM
+    cls[wet_n >= 1] = SWIM          # one wet unit is enough: narrow streams are crossings too (validation, EWD-11)
     cls[steep_n >= 2] = B_SLOPE
     cls[holes] = B_HOLE
     cls[sea] = B_SEA

@@ -65,6 +65,20 @@ off switch.
 
 ## Milestone 3 — Database build + route engine (ground: region EWD only)
 
+**Status: done offline (2026-12-07, 1.2.0-test2).** Results: `docs/validation/EWD_REPORT.md`.
+Changes from the plan below:
+
+- `RouteEngine.lua` routes **on foot only**. Flights and boats are generated and loaded, but are
+  not routed until M5, when their availability (flight masters you've visited) and times exist;
+  the Dijkstra/availability tests for flights move to M5 with them.
+- Warnings are derived at run time from the grid, not stored per segment (VALIDATION §3).
+- New warning codes: `LARGE_STRUCTURE`, `STEEP_DESTINATION`, `WATER_DESTINATION`, `NO_PATH`.
+- Network nodes include sub-zones (`kind = "subzone"`, the walkable cell nearest the sub-zone's
+  middle) and zone crossings (`kind = "zonecrossing"`).
+- The spike's go/no-go: **go** for EWD. The grid and network build in seconds per region; the
+  offline check finds 0 unwarned obstacles on the catalogue's paths; how well paths follow the real
+  roads is for the traversals.
+
 1. **Client-table database** (`tools/gen_nav_data.py`, run by Claude), **all continents**:
    - places (372 `AreaPOI`), flight masters, docks;
    - flight edges and geometry;

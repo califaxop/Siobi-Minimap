@@ -1,9 +1,272 @@
 {
-  "id": "EWD",
-  "name": "Elwynn Forest, Westfall, Duskwood",
-  "build": 71309,
-  "continent": 0,
-  "wdt": "/home/user/data/nav/terrain/ek.wdt",
-  "zones": { "12": 1429, "40": 1436, "10": 1431 },
-  "bbox": [-11733.3, -7940.0, -1935.4, 3016.7]
+ "id": "EWD",
+ "name": "Elwynn Forest, Westfall, Duskwood",
+ "build": 71309,
+ "continent": 0,
+ "wdt": "/home/user/data/nav/terrain/ek.wdt",
+ "zones": {
+  "12": 1429,
+  "40": 1436,
+  "10": 1431
+ },
+ "bbox": [
+  -11733.3,
+  -7940.0,
+  -1935.4,
+  3016.7
+ ],
+ "routes": [
+  {
+   "id": "EWD-01",
+   "stops": [
+    "Goldshire",
+    "Stone Cairn Lake"
+   ],
+   "category": "Open terrain"
+  },
+  {
+   "id": "EWD-02",
+   "stops": [
+    "Sentinel Hill",
+    "Saldean's Farm"
+   ],
+   "category": "Open terrain"
+  },
+  {
+   "id": "EWD-03",
+   "stops": [
+    "Sentinel Hill",
+    "The Dust Plains"
+   ],
+   "category": "Open terrain"
+  },
+  {
+   "id": "EWD-04",
+   "stops": [
+    "Goldshire",
+    "Eastvale Logging Camp"
+   ],
+   "category": "Road"
+  },
+  {
+   "id": "EWD-05",
+   "stops": [
+    "Goldshire",
+    "Stormwind, Elwynn"
+   ],
+   "category": "Road junction, city entrance"
+  },
+  {
+   "id": "EWD-06",
+   "stops": [
+    "Darkshire",
+    "Raven Hill"
+   ],
+   "category": "Road"
+  },
+  {
+   "id": "EWD-07",
+   "stops": [
+    "Goldshire",
+    "Westbrook Garrison",
+    "Furlbrow's Pumpkin Farm"
+   ],
+   "category": "River, zone transition"
+  },
+  {
+   "id": "EWD-08",
+   "stops": [
+    "Goldshire",
+    "Darkshire"
+   ],
+   "category": "River, zone transition, forest"
+  },
+  {
+   "id": "EWD-09",
+   "stops": [
+    "Brackwell Pumpkin Patch",
+    "Ridgepoint Tower"
+   ],
+   "category": "River"
+  },
+  {
+   "id": "EWD-10",
+   "stops": [
+    "Darkshire",
+    "The Hushed Bank"
+   ],
+   "category": "River bank"
+  },
+  {
+   "id": "EWD-11",
+   "stops": [
+    "Northshire Abbey",
+    "Goldshire"
+   ],
+   "category": "Settlement exit"
+  },
+  {
+   "id": "EWD-12",
+   "stops": [
+    "Moonbrook",
+    "Deadmines entrance"
+   ],
+   "category": "Settlement, enclosed entrance",
+   "ingame": true
+  },
+  {
+   "id": "EWD-13",
+   "stops": [
+    "Sentinel Hill",
+    "Sentinel Hill, Westfall"
+   ],
+   "category": "Settlement interior"
+  },
+  {
+   "id": "EWD-14",
+   "stops": [
+    "Darkshire",
+    "Darkshire, Duskwood"
+   ],
+   "category": "Settlement interior"
+  },
+  {
+   "id": "EWD-15",
+   "stops": [
+    "Twilight Grove",
+    "Brightwood Grove"
+   ],
+   "category": "Forest"
+  },
+  {
+   "id": "EWD-16",
+   "stops": [
+    "Tower of Azora",
+    "Brackwell Pumpkin Patch"
+   ],
+   "category": "Forest"
+  },
+  {
+   "id": "EWD-17",
+   "stops": [
+    "Sentinel Hill",
+    "Raven Hill"
+   ],
+   "category": "Zone transition"
+  },
+  {
+   "id": "EWD-18",
+   "stops": [
+    "Furlbrow's Pumpkin Farm",
+    "Goldshire"
+   ],
+   "category": "Zone transition"
+  },
+  {
+   "id": "EWD-19",
+   "stops": [
+    "Darkshire",
+    "Goldshire"
+   ],
+   "category": "Zone transition"
+  },
+  {
+   "id": "EWD-20",
+   "stops": [
+    "Goldshire",
+    "Jasperlode Mine"
+   ],
+   "category": "Cave"
+  },
+  {
+   "id": "EWD-21",
+   "stops": [
+    "Sentinel Hill",
+    "Jangolode Mine"
+   ],
+   "category": "Cave"
+  },
+  {
+   "id": "EWD-22",
+   "stops": [
+    "Darkshire",
+    "Roland's Doom"
+   ],
+   "category": "Cave"
+  },
+  {
+   "id": "EWD-23",
+   "stops": [
+    "Goldshire",
+    "Stormwind Mountains"
+   ],
+   "category": "Impassable"
+  },
+  {
+   "id": "EWD-24",
+   "stops": [
+    "Goldshire",
+    "Thunder Falls"
+   ],
+   "category": "Cliffs, water"
+  },
+  {
+   "id": "EWD-25",
+   "stops": [
+    "Sentinel Hill",
+    "Westfall Lighthouse"
+   ],
+   "category": "Coast, cliff"
+  },
+  {
+   "id": "EWD-26",
+   "stops": [
+    "Sentinel Hill",
+    "Gold Coast Quarry"
+   ],
+   "category": "Pit"
+  },
+  {
+   "id": "EWD-27",
+   "stops": [
+    "Darkshire",
+    "Manor Mistmantle"
+   ],
+   "category": "Enclosed building"
+  },
+  {
+   "id": "EWD-28",
+   "stops": [
+    "Sentinel Hill",
+    "The Great Sea"
+   ],
+   "category": "Water destination"
+  },
+  {
+   "id": "EWD-29",
+   "stops": [
+    "Darkshire",
+    "Vul'Gol Ogre Mound"
+   ],
+   "category": "Mound or cave"
+  },
+  {
+   "id": "EWD-30",
+   "stops": [
+    "Westbrook Garrison",
+    "Stendel's Pond"
+   ],
+   "category": "Water body"
+  }
+ ],
+ "sample": [
+  "EWD-07",
+  "EWD-08",
+  "EWD-05",
+  "EWD-17",
+  "EWD-20",
+  "EWD-11",
+  "EWD-15",
+  "EWD-26"
+ ]
 }

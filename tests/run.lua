@@ -812,8 +812,14 @@ test("routes (Elwynn, Westfall, Duskwood data): approximate at best, obstacles n
   -- never VERIFIED by itself
   for _, pair in ipairs({ { "Goldshire", "Darkshire" }, { "Sentinel Hill", "Moonbrook" }, { "Darkshire", "Raven Hill" } }) do
     local r = plan(pair[1], pair[2])
-    assert(r.conf ~= "VERIFIED" and (r.conf == "APPROXIMATE" or r.reason), pair[1] .. " " .. r.conf)
+    assert(r.conf ~= "VERIFIED" and (r.conf == "APPROXIMATE" or r.reason or r.partial), pair[1] .. " " .. r.conf)
   end
+  -- the status wording for a walk with a direction-only start
+  local L = table.concat(ns.Nav.StatusLines({ name = "Sentinel Hill", distance = 120, routeLeft = 90, conf = "DIRECTION_ONLY",
+    startReason = "INSIDE_STRUCTURE", guidance = { text = "Head east" },
+    warnings = { { code = "INSIDE_STRUCTURE", text = "x" }, { code = "STEEP", text = "Steep terrain" } } }), "\n")
+  assert(L:find("Ground route: direction only at first %(Inside a structure — entrance unknown%), then approximate")
+    and L:find("Warning: Steep terrain") and not L:find("Warning: x"), L)
   -- coverage
   local cov = N.GetCoverage()
   assert(#cov.regions == 1 and cov.regions[1].id == "EWD" and cov.dropped == 0 and cov.counts.flights > 0)

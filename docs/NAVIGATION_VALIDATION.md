@@ -67,27 +67,33 @@ bridges or caves.
 | Obstacle | Data available | What the computation does | Result |
 |---|---|---|---|
 | Buildings and enclosed structures | **Structure placements with bounding boxes**, in the terrain object files. Confirmed present: an Elwynn tile has 8 placements with sizes, plus prop placements. | Structure footprints are blocked for path-finding. A destination inside a footprint has an unknown entrance. | Paths route around structures. The last leg into a structure is `DIRECTION_ONLY` with "Inside a structure — entrance unknown" |
-| City walls, enclosed settlements | The same placements; walls are part of the large city structures | Blocked as above | Only via known gaps in the footprint; otherwise `DIRECTION_ONLY` |
+| City walls, enclosed settlements, very large structures | The same placements; walls are part of the large city structures | **Boxes over 250 yd are not blocked** (blocking them closes large open areas: Stormwind's box reaches over west Elwynn). They are walkable and warned. | `APPROXIMATE` + "Passes a large structure's area (city or cave) — not verified" (`LARGE_STRUCTURE`) |
 | Rivers, missing bridges | Water layers in the terrain tiles (confirmed present). Bridges are structures, but a structure over water is **not assumed to be a bridge**. | Water is swim-only, at a higher cost. Any water crossing gets a warning. | `APPROXIMATE` + **"Crossing not verified"**. If a structure spans the crossing: "Structure at crossing (not verified as a bridge)" |
 | Mountains, cliffs | Terrain heights | Cells steeper than the slope limit are blocked. Near-limit cells are flagged. The limit is an **assumption**, tuned by traversal results. | Blocked → path around, or `DIRECTION_ONLY`. Near limit → "Steep terrain" |
 | Caves, tunnels | Terrain holes (an opening flag per terrain cell; **to confirm in the spike**) and structure interiors | The destination is below the terrain or inside a structure | Last leg `DIRECTION_ONLY` + "Cave or tunnel — entrance unknown" |
 | Zone boundaries | Per-cell area IDs in the terrain tiles, and map rectangles | A crossing is computed where both sides are walkable | `APPROXIMATE` + "Zone transition not verified" until traversed |
 | Props, fences, trees, invisible walls, phasing, server-side blocks | **None reliable** | Not modelled | Documented limitation. This is why `APPROXIMATE` stays approximate without a traversal. |
 
-**Warning record** (attached to segments):
+**Warning record** (on the route; world yards; a warning covers a stretch, from where it starts to
+where it ends):
 
 ```lua
-{ code = "CROSSING_UNVERIFIED", at = {c, wx, wy}, seg = 3, severity = "caution" }
+{ code = "CROSSING_UNVERIFIED", x = -10176, y = 704, x2 = -10251, y2 = 726, severity = "caution", text = "Crossing not verified (water)" }
 ```
 
-The codes are:
+Warnings are **not stored** in the data: the router derives them from the grid along each path, at
+run time, so a path can't carry stale ones. The codes are:
 
 - `CROSSING_UNVERIFIED`;
 - `STRUCTURE_AT_CROSSING`;
 - `STEEP`;
 - `ZONE_TRANSITION_UNVERIFIED`;
-- `INSIDE_STRUCTURE`;
+- `LARGE_STRUCTURE` (added in M3, see the table);
+- `INSIDE_STRUCTURE` (a stop inside a building box: that end is direction only);
 - `CAVE_ENTRANCE_UNKNOWN`;
+- `STEEP_DESTINATION`, `WATER_DESTINATION` (a stop on ground too steep to stand on, or in the sea or
+  lava, with no open ground within 100 yd);
+- `NO_PATH` (both ends are on open ground, but the grid joins them by no path);
 - `OUTSIDE_VALIDATED_REGION`.
 
 Severity:

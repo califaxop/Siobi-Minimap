@@ -267,6 +267,11 @@ the real roads, is unproven: it is milestone M3's first spike, with a go/no-go. 
 routing falls back to anchors + `DIRECTION_ONLY` (every leg labelled), and the system is still useful
 for flights and transports.
 
+**Spike result (M3, 2026-12-07): go for region EWD.** 80 tiles of Elwynn, Westfall and Duskwood
+build into an 8.3-yd grid and a 549-node network in seconds; the offline check found no unwarned
+obstacle on the test routes (`docs/validation/EWD_REPORT.md`). Whether paths follow the real roads
+is for the gate's traversals.
+
 ## 6. Navigation lifecycle
 
 ```text
