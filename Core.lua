@@ -60,6 +60,6 @@ SlashCmdList.SIOBIMINIMAP = function(msg)
     for where, e in pairs(ns.errors) do any = true; ns.Print(format("%s (x%d): %s", where, e.n, e.msg)) end
     if not any then ns.Print("no errors caught this session.") end
   else
-    ns.Print("/smm probe (what this client does with a square map), /smm buttons menu | map, /smm on | off, /smm errors")
+    ns.Print("/smm probe (what this client does with a square map), /smm probe nav (what it gives navigation), /smm buttons menu | map, /smm on | off, /smm errors")
   end
 end

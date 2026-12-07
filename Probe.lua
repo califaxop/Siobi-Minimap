@@ -21,6 +21,7 @@ end
 local OTHERS = { "SexyMap", "BasicMinimap", "FlareUI", "ElvUI", "Leatrix_Plus", "SquareMinimap", "pMinimap", "Chinchilla" }
 
 function ns.Probe(arg)
+  if arg == "nav" or arg:match("^nav%s") then ns.ProbeNav(arg:match("^nav%s*(.-)%s*$")) return end
   local m = _G.Minimap
   if arg == "rect" or arg == "square" then
     if not (m and ns.Square.applied) then ns.Print("Siobi Minimap isn't on.") return end

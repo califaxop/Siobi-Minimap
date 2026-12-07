@@ -438,5 +438,53 @@ test("for Hereabouts (API 4): its bar names the zone: the zone's text goes, the 
   assert(next(ns.errors) == nil, "no errors caught")
 end)
 
+test("/smm probe nav: no error with none of the navigation functions present; read only", function()
+  PRINTS = {}
+  SlashCmdList.SIOBIMINIMAP("probe nav chat")
+  local all = table.concat(PRINTS, "\n")
+  assert(all:find("functions: 0 of") or all:find("functions: %d+ of"), all)
+  assert(all:find("Next: turn until"), "the walk step is asked for")
+  SlashCmdList.SIOBIMINIMAP("probe nav")      -- the window (mock frames): no error either
+  assert(next(ns.errors) == nil, "no errors caught")
+end)
+
+test("/smm probe nav: positions compared both ways, and the walk between two runs measured in each system", function()
+  local V = function(x, y) return { x = x, y = y } end
+  local pos = { 0.5, 0.5 }
+  local calls = {}
+  C_Map = {
+    GetBestMapForUnit = function() return 1429 end,
+    GetMapInfo = function(id) if id == 1429 then return { name = "Elwynn Forest", mapType = 3, parentMapID = 1415 } end
+      if id == 1415 then return { name = "Eastern Kingdoms", mapType = 2, parentMapID = 946 } end end,
+    GetPlayerMapPosition = function() return V(pos[1], pos[2]) end,
+    -- a made-up linear map (the test checks the arithmetic, not the game's numbers)
+    GetWorldPosFromMapPos = function(_, v) return 0, V(-9000 - v.y * 1000, 0 - v.x * 1000) end,
+    GetMapPosFromWorldPos = function(c, v) return 1429, V(-v.y / 1000, (-9000 - v.x) / 1000) end,
+    HasUserWaypoint = function() return false end,
+    CanSetUserWaypointOnMap = function() return true end,
+    SetUserWaypoint = function() calls[#calls + 1] = "SetUserWaypoint" end,
+    ClearUserWaypoint = function() calls[#calls + 1] = "ClearUserWaypoint" end,
+  }
+  UnitPosition = function() local _, w = C_Map.GetWorldPosFromMapPos(1429, V(pos[1], pos[2])); return w.x, w.y, 0, 0 end
+  GetPlayerFacing = function() return 0 end
+  C_TaxiMap = { GetTaxiNodesForMap = function() return { { nodeID = 2, name = "Stormwind", isUndiscovered = false, position = V(0.4, 0.3) } } end }
+  PRINTS = {}
+  SlashCmdList.SIOBIMINIMAP("probe nav chat")
+  local all = table.concat(PRINTS, "\n")
+  assert(all:find("map: 1429 Elwynn Forest"), all)
+  assert(all:find("continent map: 1415 Eastern Kingdoms"), all)
+  assert(all:find("as given 0.0 yd apart"), all)
+  assert(all:find("fields isUndiscovered,name,nodeID,position"), all)
+  pos[2] = 0.49                               -- walked north: map y down by 0.01
+  PRINTS = {}
+  SlashCmdList.SIOBIMINIMAP("probe nav chat")
+  all = table.concat(PRINTS, "\n")
+  assert(all:find("map dx %+0.00000 dy %-0.01000"), all)
+  assert(all:find("world dx %+10.0 dy %+0.0"), all)
+  assert(#calls == 0, "nothing set or cleared")
+  C_Map, UnitPosition, GetPlayerFacing, C_TaxiMap = nil, nil, nil, nil
+  assert(next(ns.errors) == nil, "no errors caught")
+end)
+
 io.write(string.format("\n%d passed, %d failed\n", passed, failed))
 os.exit(failed == 0 and 0 or 1)

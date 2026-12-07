@@ -3,7 +3,7 @@
 ## Notes: WoW Forever's own minimap, made square, in the player frame's bronze border; Hereabouts attaches below it.
 ## IconTexture: Interface\AddOns\SiobiMinimap\Media\Logo
 ## Author: CalifaxOP
-## Version: 1.1.0
+## Version: 1.2.0-test0
 ## SavedVariables: SiobiMinimapDB
 ## OptionalDeps: Blizzard_HybridMinimap, Blizzard_TimeManager
 ## X-Curse-Project-ID: 1845404
@@ -12,3 +12,4 @@ Core.lua
 Border.lua
 Square.lua
 Probe.lua
+NavProbe.lua
