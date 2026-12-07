@@ -403,17 +403,20 @@ function ns.NavSlash(msg)
   elseif cmd == "route" then
     local plan, err = N.GetRoute()
     if not plan then ns.Print(err) return end
-    ns.Print(format("route: %s%s, %s yd (straight %d yd), %d points, %d warnings%s", plan.conf,
-      plan.reason and (" (" .. plan.reason .. ")") or "", plan.length and format("%d", plan.length + 0.5) or "-",
-      (plan.straight or 0) + 0.5, plan.points and #plan.points / 2 or 0, #(plan.warnings or {}),
-      plan.region and (", region " .. plan.region) or ""))
+    local len = plan.length and format("%d yd along the path (straight line %d yd)", plan.length + 0.5, (plan.straight or 0) + 0.5)
+      or format("no path (straight line %d yd)", (plan.straight or 0) + 0.5)
+    ns.Print(format("route: %s%s, %s, %d points, %d warnings%s", plan.conf,
+      plan.reason and (" (" .. plan.reason .. ")") or "", len, plan.points and #plan.points / 2 or 0,
+      #(plan.warnings or {}), plan.region and (", region " .. plan.region) or ""))
     for i, w in ipairs(plan.warnings or {}) do
       if i > 8 then ns.Print("...") break end
-      local map = C.PlayerMap()
       local where = ""
-      if w.x and map then
-        local mx, my = C.WorldToMap(plan.cont, w.x, w.y, map)
-        if mx then where = " at " .. C.Format(mx, my) end
+      if w.x then
+        -- named on the zone map under the point (the same way waypoints are named)
+        local map = C.PlayerMap()
+        local mx, my = map and C.WorldToMap(plan.cont, w.x, w.y, map)
+        local info = map and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(map)
+        if mx then where = format(" at %s%s", info and info.name and (info.name .. " ") or "", C.Format(mx, my)) end
       end
       ns.Print(format("  %s%s", w.text or w.code, where))
     end

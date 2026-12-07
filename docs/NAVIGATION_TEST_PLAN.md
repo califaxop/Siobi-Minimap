@@ -33,7 +33,7 @@ them is a data-collection survey.
 | W5 | `/smm nav clear` removes pin and overlays | Not run |
 | W6 | Save / name / note / re-select / remove | **Pass (in game, 2026-12-07, 71309)** for save and list (note, go, remove: offline only) |
 | W7 | `/reload` and logout keep active and saved waypoints | **Pass (in game, 2026-12-07, 71309)** (/reload) |
-| W8 | Zone and continent change: waypoint kept, distance updates or shows "other continent" | Not run |
+| W8 | Zone and continent change: waypoint kept, distance updates or shows "other continent" | **Partly pass (in game, 2026-12-07, 71309, test3)**: in Kalimdor with an Elwynn waypoint, "other continent" names both continents and the route is direction only with the reason; a Durotar waypoint shows distance, heading and "Outside the validated region". Changing continent with a waypoint set: not run |
 | W9 | Flight master / dungeon entrance / Blizzard waypoint as destination | **Pass (in game, 2026-12-07, 71309)** for flight masters. Dungeon entrances: no client API on Forever (audit §B.10a). Blizzard pin (`/smm nav pin`): offline only |
 | W10 | Second character: own active waypoint, shared saved list | **Pass (in game, 2026-12-07, 71309)** |
 | W11 | Walking to the pin: "arrived" within 10 yd, waypoint cleared | **Pass (in game, 2026-12-07, 71309)** |
