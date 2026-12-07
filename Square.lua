@@ -151,7 +151,7 @@ function Q.SetZoneShown(on)
   on = on ~= false
   if on == Q.zoneShown then return end
   Q.zoneShown = on
-  if Q.frameLook then return end   -- (1.2.0: the frame look names the zone on its nameplate row)
+  if Q.frameLook then return end   -- (1.2.0: the frame look names the zone as its title)
   if Q.applied then Q.PlaceHeader(); PlaceDiel() end
 end
 
@@ -314,7 +314,7 @@ function Q.FitCluster()
   local s = container:GetScale()
   if not s or s <= 0 then s = 1 end
   local side = Outer() * s
-  local extra = (Q.frameLook and ns.Look and ns.Look.Extra() or 0) * s   -- (1.2.0: our own nameplate row)
+  local extra = (Q.frameLook and ns.Look and ns.Look.Extra() or 0) * s   -- (1.2.0: none since test 2; kept for the API)
   c:SetSize(side, side + extra)
   fitting = false
 end

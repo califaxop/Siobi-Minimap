@@ -134,7 +134,6 @@ function B.SetJoinedBelow(on)
   B.border:Layout(false, on)
   if B.bg then B.bg:SetShown(not on) end
   B.joined = on
-  -- (1.2.0, the frame look) our own nameplate row needs room below the map while nothing names the zone
   if ns.Look and ns.Look.on then ns.Try("look", ns.Look.OnJoined) end
 end
 
@@ -171,13 +170,8 @@ SiobiMinimap = {
     if o then B.made[o] = true end
     return o
   end,
-  -- (API 5) "frame" (the map as the player frame's well, a nameplate row under it) or "header" (1.1.0's)
+  -- (API 5) "frame" (a map window: the zone as its title, nothing under the map but the divider; a
+  -- list joined below starts right under it) or "header" (1.1.0's)
   GetLook = function() return ns.LookName() end,
-  -- (API 5, the frame look) another addon's bar under the map as our nameplate: we put the coordinates
-  -- on it, left of its last rightReserve units, and fit zoneText (its font string) in what's left;
-  -- nil when the bar goes (our own row comes back). Ignored in the header look.
-  SetNameplate = function(bar, zoneText, rightReserve)
-    if ns.Look and ns.Look.on then ns.Try("nameplate", ns.Look.SetNameplate, bar, zoneText, rightReserve) end
-  end,
 }
 SiobiMinimap.Border = SiobiMinimap.GetBorder()

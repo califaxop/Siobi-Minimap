@@ -1,12 +1,12 @@
 -- (1.2.0) The frame look (SiobiMinimapDB.look "frame", the default; /smm look header for 1.1.0's).
--- The minimap as the player frame: one bronze housing, the map its well, a metal divider at the
--- map's bottom edge, and under it a nameplate row (the zone left, the coordinates right). With
--- Hereabouts attached below, its bar is that row (SiobiMinimap.SetNameplate); alone, we draw the row
--- inside the bottom of our own frame. N, E, S and W sit in the lip; the corner buttons (tracking, the
--- clock, the calendar, the add-on button, mail; the sun at the right) sit dim in the top corners
--- until the cursor comes over the map. Nothing of Blizzard's is reparented: frames are anchored
--- across, corrected by their effective scales (as PlaceDiel does), and placed again from the same
--- hooks as the header (Square.lua). The header look never runs any of this.
+-- The minimap as a map window in the player frame's bronze: the map fills the frame, the zone named
+-- as the window's title on the top border's left (like the Zone Map's), a metal divider at the map's
+-- bottom edge (Hereabouts' sections start right under it when its list is attached), the
+-- coordinates small on the map's glass at the bottom right. N, E, S and W sit in the lip; the corner
+-- buttons (tracking, the clock, the calendar, the add-on button, mail; the sun at the right) sit dim
+-- under the title until the cursor comes over the map. Nothing of Blizzard's is reparented: frames
+-- are anchored across, corrected by their effective scales (as PlaceDiel does), and placed again from
+-- the same hooks as the header (Square.lua). The header look never runs any of this.
 local _, ns = ...
 local L = {}
 ns.Look = L
@@ -17,7 +17,7 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 local BRONZE = B.BRONZE
 local HOVER = { 1, 0.86, 0.5 }    -- the border, lit
 local TINT = 0.5                  -- how far toward it while hovered (0: no tint)
-local ROW = 18                    -- the corner buttons' row, and our own nameplate row
+local ROW = 18                    -- the corner buttons' row
 local ART = 16                    -- each button's art, tall, in the row
 local GAP = 2                     -- between the row's buttons
 local N_ROOM = 28                 -- kept clear at the top's middle, for N
@@ -30,9 +30,15 @@ local LETTER_A = 0.9
 local LIP = 4                     -- the letters, in from the bronze
 local TICK = 3                    -- each letter's tick, on its inward side
 local DIVIDER_A = 0.7
-local ZONE = { 0.91, 0.77, 0.47 } -- the zone's colour (Hereabouts' bar's)
+local ZONE = { 0.91, 0.77, 0.47 } -- the title's colour (Hereabouts' zone colour)
 local GOLD = { 1, 0.82, 0 }       -- the coordinates'
-local ROW_PAD = 6                 -- our own row: the zone and the coordinates, in from the bronze
+local TITLE_SIZE = 14             -- the title's font size
+local TITLE_H = 20                -- its plate, tall (centred on the top border)
+local TITLE_PAD = 6               -- the zone's name in from the plate's ends
+local COORD_SIZE = 11             -- the coordinates' font size
+local COORD_LIFT = 4              -- above the divider
+local COORD_RIGHT = 4 + 17 + 3    -- in from the bronze: clear of the zoom buttons' column (17 across)
+local S_LIFT = 4                  -- S (and the lip's bottom) this much higher: clear of the divider
 L.ROW, L.REST, L.TINT = ROW, REST, TINT
 
 local function Eff(r)
@@ -72,25 +78,20 @@ local function Coords()
 end
 
 ---------------------------------------------------------------------------
--- The frame's bottom: square while Hereabouts' bar is the nameplate; else room for our own row
--- (and our bronze bottom under it, unless a list is joined below)
+-- The frame: square round the map, always (no row of our own under it)
 ---------------------------------------------------------------------------
-function L.Extra()
-  if not L.on or L.plate then return 0 end
-  return ROW + (B.joined and 0 or (ns.LINE - ns.INSET))
-end
+function L.Extra() return 0 end
 
 function L.AnchorFrame()
   local f, m = B.frame, _G.Minimap
   if not (f and m) then return end
   f:ClearAllPoints()
   f:SetPoint("TOPLEFT", m, "TOPLEFT", -ns.INSET, ns.INSET)
-  f:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", ns.INSET, -(ns.INSET + L.Extra()))
+  f:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", ns.INSET, -ns.INSET)
 end
 
 function L.OnJoined()
   L.AnchorFrame()
-  L.PlaceRow()
   if ns.Square.applied then ns.Square.FitCluster() end
 end
 
@@ -125,8 +126,9 @@ function L.PlaceCompass(rot)
   local half = LETTER / 2
   local edge = (ns.LINE - ns.INSET) + LIP + half          -- a letter's middle, in from the map's edge
   local hx, hy = ns.MAP / 2 - edge, ns.MAP / 2 - edge
+  local hyB = hy - S_LIFT                                   -- (the bottom: S clear of the divider)
   -- (on a map too small to keep them off the player arrow in its middle: none)
-  local show = hx > 24 and hy > 24
+  local show = hx > 24 and hyB > 24
   L.compassShown = show
   for _, c in ipairs(L.compass) do
     c.text:SetShown(show)
@@ -136,7 +138,7 @@ function L.PlaceCompass(rot)
     if math.abs(vy) < 1e-9 then vy = 0 end
     -- where the ray from the middle meets the lip's inner rectangle
     local tx = vx ~= 0 and hx / math.abs(vx) or math.huge
-    local ty = vy ~= 0 and hy / math.abs(vy) or math.huge
+    local ty = vy ~= 0 and (vy > 0 and hy or hyB) / math.abs(vy) or math.huge
     local t = math.min(tx, ty)
     local x, y = vx * t, vy * t
     c.x, c.y = x, y
@@ -185,129 +187,79 @@ local function PlaceDivider()
 end
 
 ---------------------------------------------------------------------------
--- The nameplate row. Ours (nothing else names the zone): inside our frame's bottom, under the
--- divider. Hereabouts' (attached, API 5): its bar; we put the coordinates on it.
+-- The title: the zone's name on the top border's left, like a map window's (the Zone Map's), on a
+-- small plate of our bronze only as wide as the name; a long subzone is cut short before N's room.
+-- Blizzard's zone button lies over it (invisible): a click opens the map, its tooltip has the
+-- whole name. The corner buttons' row sits under it, inside the map.
 ---------------------------------------------------------------------------
-local function MakeRow(f)
-  local row = CreateFrame("Frame", "SiobiMinimapNameplate", f)
-  row:SetFrameLevel(f:GetFrameLevel() + 1)
-  row:SetHeight(ROW)
-  -- (its own dark fill only while a list is joined below: our background goes then)
-  row.fill = row:CreateTexture(nil, "BACKGROUND")
-  row.fill:SetAllPoints()
-  row.fill:SetColorTexture(0.03, 0.03, 0.03, 0.85)
-  row.zone = row:CreateFontString(nil, "OVERLAY")
-  row.zone:SetFontObject(HeaderFont())
-  row.zone:SetJustifyH("LEFT")
-  row.zone:SetWordWrap(false)
-  row.zone:SetTextColor(ZONE[1], ZONE[2], ZONE[3])
-  L.row = row
+local function TitleBottom() return ns.LINE / 2 + TITLE_H / 2 end   -- from the frame's top
+local function MakeTitle(f)
+  local t = CreateFrame("Frame", "SiobiMinimapTitle", f)
+  t:SetFrameLevel(f:GetFrameLevel() + 3)
+  t:SetHeight(TITLE_H)
+  t.fill = t:CreateTexture(nil, "BACKGROUND")
+  t.fill:SetPoint("TOPLEFT", 1, -1); t.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+  t.fill:SetColorTexture(0.03, 0.03, 0.03, 0.92)
+  t.border = SiobiMinimap.NewBorder(t)    -- (ours: tinted with the housing on hover)
+  t.text = t:CreateFontString(nil, "OVERLAY")
+  local path, _, flags = "Fonts\\FRIZQT__.TTF", nil, ""
+  local hf = HeaderFont()
+  if hf and hf.GetFont then local p, _, fl = hf:GetFont(); if type(p) == "string" then path, flags = p, fl or "" end end
+  t.text:SetFont(path, TITLE_SIZE, flags)
+  t.text:SetShadowOffset(1, -1); t.text:SetShadowColor(0, 0, 0, 0.9)
+  t.text:SetJustifyH("LEFT")
+  t.text:SetWordWrap(false)
+  t.text:SetTextColor(ZONE[1], ZONE[2], ZONE[3])
+  t.text:SetPoint("LEFT", t, "LEFT", TITLE_PAD, 0)
+  L.title = t
 end
 
 function L.UpdateZone()
-  if not L.row then return end
+  local t, f = L.title, B.frame
+  if not (t and f) then return end
   local z = (GetMinimapZoneText and GetMinimapZoneText()) or (GetRealZoneText and GetRealZoneText()) or ""
-  L.row.zone:SetText(z)
-  L.FitZone()
-end
-
--- the zone's text gets what's left of its row: the row, less its insets and the coordinates (as wide
--- as they've been: they never make the zone jitter while you walk)
-function L.FitZone()
-  local p, row = L.plate, L.row
-  local host = p and p.bar or row
-  local zone = p and p.zone or (row and row.zone)
-  if not (host and zone and zone.SetWidth and host.GetWidth) then return end
-  local _, text = Coords()
-  local ze, he = REff(zone), Eff(host)
-  if text and text.GetStringWidth and (text:GetText() or "") ~= "" then
-    local w = Num(text:GetStringWidth())
-    if w then L.coordW = math.max(L.coordW or 0, w * REff(text) / ze) end
-  end
-  local width = (Num(host:GetWidth()) or 0) * he / ze
-  local left = p and 4 or ROW_PAD
-  local right = (p and p.reserve or ROW_PAD) * he / ze
-  local cw = L.coordW or 0
-  zone:SetWidth(math.max(20, width - left - right - cw - (cw > 0 and 6 or 0)))
-  -- our row: the zone's button (a click opens the map; its tooltip names the zone) over the text
-  local z = MinimapCluster and MinimapCluster.ZoneTextButton
-  if z and not p and row then
-    local zz = Eff(z)
-    local w = math.min(Num(zone:GetWidth()) or 0, Num(zone:GetStringWidth()) or 0)
-    z:SetSize(math.max(20, w) * ze / zz, ROW * Eff(row) / zz)
+  t.text:SetText(z)
+  t.text:SetWidth(0)
+  local most = ns.OUTER / 2 - N_ROOM / 2 - 2 * TITLE_PAD        -- (the name stops before N's room)
+  local w = math.min(Num(t.text:GetStringWidth()) or 0, most)
+  if w <= 0 then w = math.min(80, most) end
+  t.text:SetWidth(w)
+  t:SetWidth(w + 2 * TITLE_PAD)
+  t:ClearAllPoints()
+  t:SetPoint("LEFT", f, "TOPLEFT", 0, -ns.LINE / 2)             -- flush left, centred on the top border
+  L.titleW = w + 2 * TITLE_PAD
+  -- Blizzard's zone button over it, the plate's size
+  local zb = MinimapCluster and MinimapCluster.ZoneTextButton
+  if zb then
+    local k = Eff(t) / Eff(zb)
+    zb:SetAlpha(0)            -- (its plate and text: our title names the zone; it stays clickable)
+    zb:ClearAllPoints()
+    zb:SetPoint("TOPLEFT", t, "TOPLEFT", 0, 0)
+    zb:SetSize(L.titleW * k, TITLE_H * k)
+    zb:SetFrameLevel(f:GetFrameLevel() + 4)
   end
 end
 
-function L.PlaceRow()
-  local f, row, m = B.frame, L.row, _G.Minimap
-  if not (f and row and m) then return end
-  local p = L.plate
-  local side = ns.LINE - ns.INSET
-  row:ClearAllPoints()
-  row:SetPoint("TOPLEFT", m, "BOTTOMLEFT", side, 0)
-  row:SetPoint("TOPRIGHT", m, "BOTTOMRIGHT", -side, 0)
-  row:SetShown(not p)
-  row.fill:SetShown(B.joined and true or false)
-  row.zone:ClearAllPoints()
-  row.zone:SetPoint("LEFT", row, "LEFT", ROW_PAD, 0)
-  -- Blizzard's coordinates (it still writes them): right on the row, gold, no box; over the bar's
-  -- background when the bar is Hereabouts' (its strata, a level above)
+---------------------------------------------------------------------------
+-- The coordinates: Blizzard's text (it still writes it), small and gold on the map's glass at its
+-- bottom right, just above the divider, left of the zoom buttons' column; no box
+---------------------------------------------------------------------------
+function L.PlaceCoords()
+  local f, m = B.frame, _G.Minimap
   local pc, text = Coords()
-  if pc and text then
-    local host = p and p.bar or row
-    local right = p and p.reserve or ROW_PAD
-    text:ClearAllPoints()
-    text:SetPoint("RIGHT", host, "RIGHT", -right * Eff(host) / REff(text), 0)
-    if text.SetJustifyH then text:SetJustifyH("RIGHT") end
-    text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-    if pc.SetFrameStrata and host.GetFrameStrata then
-      local s = host:GetFrameStrata()
-      if s then pc:SetFrameStrata(s) end
-    end
-    pc:SetFrameLevel((host:GetFrameLevel() or 0) + 3)
-    if not L.coordsHooked and text.SetText then
-      L.coordsHooked = true
-      -- (wider coordinates than so far: the zone's text gives them room)
-      local function Grew()
-        local w = Num(text:GetStringWidth())
-        local zone = L.plate and L.plate.zone or row.zone
-        if w and zone and w * REff(text) / REff(zone) > (L.coordW or 0) + 0.5 then ns.Try("nameplate", L.FitZone) end
-      end
-      hooksecurefunc(text, "SetText", Grew)
-      if text.SetFormattedText then hooksecurefunc(text, "SetFormattedText", Grew) end
-    end
+  if not (f and m and pc and text) then return end
+  local k = Eff(m) / REff(text)
+  text:ClearAllPoints()
+  text:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -((ns.LINE - ns.INSET) + COORD_RIGHT) * k, (1 + COORD_LIFT) * k)
+  if text.SetJustifyH then text:SetJustifyH("RIGHT") end
+  if text.GetFont and text.SetFont then
+    local path, _, flags = text:GetFont()
+    if path then text:SetFont(path, COORD_SIZE, flags or "") end
   end
-  -- the zone's button: over our zone's text; parked (out of the way) while Hereabouts' bar names it
-  local z = MinimapCluster and MinimapCluster.ZoneTextButton
-  if z then
-    z:SetAlpha(0)          -- (its plate, its text: ours names the zone; it stays clickable)
-    z:ClearAllPoints()
-    if p then
-      z:SetSize(1, 1)
-      z:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-    else
-      z:SetPoint("LEFT", row.zone, "LEFT", 0, 0)
-      z:SetFrameLevel(f:GetFrameLevel() + 4)
-    end
-  end
-  if not p then L.UpdateZone() else L.FitZone() end
-end
-
-function L.SetNameplate(bar, zoneText, reserve)
-  if not (type(bar) == "table" and bar.GetEffectiveScale and bar.GetWidth) then bar = nil end
-  local had = L.plate ~= nil
-  if bar then
-    L.plate = { bar = bar, zone = type(zoneText) == "table" and zoneText or nil, reserve = tonumber(reserve) or 0 }
-  else
-    L.plate = nil
-  end
-  if had ~= (bar ~= nil) then
-    L.coordW = nil
-    L.AnchorFrame()
-    if ns.Square.applied then ns.Square.FitCluster() end
-  end
-  L.PlaceRow()
-  L.PlaceChrome()
+  if text.SetShadowOffset then text:SetShadowOffset(1, -1); text:SetShadowColor(0, 0, 0, 1) end
+  text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+  if pc.SetFrameStrata then pc:SetFrameStrata(f:GetFrameStrata() or "LOW") end
+  pc:SetFrameLevel(f:GetFrameLevel() + 3)
 end
 
 ---------------------------------------------------------------------------
@@ -393,7 +345,8 @@ local function PlaceItems(f)
   local fe = Eff(f)
   local items, ind = Items()
   local x0 = ns.LINE + ns.PAD
-  local yc = ns.LINE + ns.PAD + ROW / 2
+  -- (under the title on the top border: moved down to clear it, never the title up)
+  local yc = math.max(ns.LINE + ns.PAD, TitleBottom() + 2) + ROW / 2
   local room = ns.OUTER / 2 - N_ROOM / 2 - x0
   local total = 0
   for _, it in ipairs(items) do
@@ -529,7 +482,8 @@ function L.Apply()
   L.rotating = Rotating() and true or false
   L.facing = nil
   L.PlaceCompass(nil)
-  L.PlaceRow()
+  L.UpdateZone()
+  L.PlaceCoords()
   L.PlaceChrome()
   -- the clock's text: placed again when its shape changes (12 / 24 hours)
   local ticker = _G.TimeManagerClockTicker
@@ -553,7 +507,7 @@ function L.Start(m)
   local f = B.frame
   MakeCompass(f)
   MakeDivider(f)
-  MakeRow(f)
+  MakeTitle(f)
   L.AnchorFrame()
   L.driver = CreateFrame("Frame", nil, f)
   L.driver:SetScript("OnUpdate", function(self, dt) ns.Try("look", L.Step, self, dt) end)
@@ -569,6 +523,6 @@ function L.Start(m)
     L.wheel = true
   end
   for _, e in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }) do
-    ns.On(e, function() if not L.plate then L.UpdateZone() end end)
+    ns.On(e, function() L.UpdateZone() end)
   end
 end

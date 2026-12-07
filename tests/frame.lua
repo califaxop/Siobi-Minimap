@@ -16,6 +16,9 @@ MOCK.methods.SetTextColor = function(s, r, g, b) s._color = { r, g, b } end
 MOCK.methods.SetFrameStrata = function(s, v) s._strata = v end
 MOCK.methods.GetFrameStrata = function(s) return s._strata or "LOW" end
 MOCK.methods.SetRotation = function(s, r) s._rot = r end
+MOCK.methods.SetFont = function(s, p, z, fl) s._font = { p, z, fl } end
+MOCK.methods.GetFont = function(s) local v = rawget(s, "_font"); if v then return v[1], v[2], v[3] end return "Fonts\\FRIZQT__.TTF", 12, "" end
+MOCK.methods.SetJustifyH = function(s, v) s._justifyH = v end
 MOCK.methods.SetScript = function(s, n, f) s._scripts[n] = f end
 MOCK.methods.GetScript = function(s, n) return s._scripts[n] end
 MOCK.now = 100
@@ -86,9 +89,9 @@ test("Hereabouts' SetZoneShown changes nothing in the frame look", function()
   SiobiMinimap.SetZoneShown(true)
 end)
 
-test("compass: N, E, S, W in the lip, 4 in from the bronze, ticks on their inward sides", function()
+test("compass: N, E, S, W in the lip, 4 in from the bronze (S 4 higher, clear of the divider), ticks inward", function()
   local edge = 259 / 2 - (0.5 + 4 + 4.5)   -- 120.5
-  local want = { N = { 0, edge }, E = { edge, 0 }, S = { 0, -edge }, W = { -edge, 0 } }
+  local want = { N = { 0, edge }, E = { edge, 0 }, S = { 0, -(edge - 4) }, W = { -edge, 0 } }
   for _, c in ipairs(L.compass) do
     local p = pt(c.text)
     local w = want[c.name]
@@ -97,7 +100,8 @@ test("compass: N, E, S, W in the lip, 4 in from the bronze, ticks on their inwar
     assert(near(c.text._color[1], 0.86))
     local t = pt(c.tick)
     -- the tick 1 + 4.5 + 1.5 further in
-    assert(near(math.abs(t[4]) + math.abs(t[5]), edge - 7), c.name .. " tick")
+    assert(near(math.abs(t[4]) + math.abs(t[5]), (c.name == "S" and edge - 4 or edge) - 7), c.name .. " tick")
+    if c.name == "S" then assert(-t[5] + 1.5 < 259 / 2 - 1, "S's tick above the divider") end
     if c.name == "N" or c.name == "S" then assert(c.tick._w == 1 and c.tick._h == 3) else assert(c.tick._w == 3 and c.tick._h == 1) end
   end
   -- above the map (on our frame), below the corner buttons (their level is the frame's + 4)
@@ -114,25 +118,43 @@ test("the divider: one pixel at the map's bottom edge, from band to band, bronze
   assert(B.border.pieces.L._shown and B.border.pieces.R._shown, "the side borders stay")
 end)
 
-test("alone: our own nameplate row inside the frame's bottom: the zone left, the coordinates right, gold, no box", function()
-  -- the frame reaches 18 (the row) + 0.5 (to the band) further down; Edit Mode's box with it
-  assert(near(L.Extra(), 18.5))
+test("the frame square round the map: no row under it, no caption bar; Edit Mode's box the frame", function()
+  assert(L.Extra() == 0 and L.row == nil)
   local p = pt(f, 2)
-  assert(p[1] == "BOTTOMRIGHT" and p[2] == Minimap and near(p[5], -(3 + 18.5)))
-  assert(near(MinimapCluster._h, 265 + 18.5) and MinimapCluster._w == 265, MinimapCluster._h)
-  local row = L.row
-  assert(row._shown and row._h == 18 and not row.fill._shown, "our background fills it (no list joined)")
-  assert(pt(row, 1)[2] == Minimap and pt(row, 1)[3] == "BOTTOMLEFT" and pt(row, 1)[5] == 0, "right under the divider")
-  assert(row.zone._text == "Durotar" and near(row.zone._color[1], 0.91) and pt(row.zone)[4] == 6)
-  local text = MinimapCluster.MinimapContainer.PlayerCoords.CoordText
-  local c = pt(text)
-  assert(c[1] == "RIGHT" and c[2] == row and c[4] == -6 and c[5] == 0, "the coordinates at the row's right")
-  assert(text._color[1] == 1 and near(text._color[2], 0.82))
-  -- the zone's button over the zone's text, clickable
+  assert(p[1] == "BOTTOMRIGHT" and p[2] == Minimap and near(p[5], -3))
+  assert(near(MinimapCluster._h, 265) and MinimapCluster._w == 265, MinimapCluster._h)
+end)
+
+test("the title: the zone on the top border's left, 14 tall, zone gold, only as wide as the name", function()
+  local t = L.title
+  local p = pt(t)
+  assert(p[1] == "LEFT" and p[2] == f and p[3] == "TOPLEFT" and p[4] == 0 and near(p[5], -1.75), "flush left, centred on the border")
+  assert(t._h == 20 and t._level == (f._level or 2) + 3)
+  assert(t.text._text == "Durotar" and t.text._font[2] == 14 and near(t.text._color[1], 0.91) and near(t.text._color[2], 0.77))
+  assert(t._w < 265 / 2, "not full width: " .. tostring(t._w))
+  assert(near(t._w, L.titleW) and near(t._w, t.text._w + 12))
+  -- Blizzard's zone button over it, invisible, clickable (its tooltip has the whole name)
   local z = MinimapCluster.ZoneTextButton
-  assert(pt(z)[2] == row.zone and z._level == (f._level or 2) + 4)
-  MOCK.zone = "Razor Hill"; MOCK.Fire("ZONE_CHANGED")
-  assert(row.zone._text == "Razor Hill")
+  assert(pt(z)[2] == t and z._alpha == 0 and z._level == (f._level or 2) + 4)
+  -- a long subzone: cut short before N's room
+  t.text.GetStringWidth = function() return 400 end
+  MOCK.zone = "The Very Long Name Of A Subzone In Durotar"; MOCK.Fire("ZONE_CHANGED")
+  assert(t.text._text == MOCK.zone and near(t._w, 265 / 2 - 14), tostring(t._w))
+  t.text.GetStringWidth = nil
+  MOCK.zone = "Durotar"; MOCK.Fire("ZONE_CHANGED")
+  assert(t.text._text == "Durotar")
+end)
+
+test("the coordinates: Blizzard's text on the map's glass, bottom right, above the divider, 11, gold, no box", function()
+  local pc = MinimapCluster.MinimapContainer.PlayerCoords
+  local text = pc.CoordText
+  local c = pt(text)
+  assert(c[1] == "BOTTOMRIGHT" and c[2] == Minimap and c[3] == "BOTTOMRIGHT")
+  assert(near(c[4], -(0.5 + 24)) and near(c[5], 5), c[4] .. ", " .. c[5])
+  assert(text._justifyH == "RIGHT")
+  assert(text._color[1] == 1 and near(text._color[2], 0.82))
+  assert(text._font[2] == 11, "smaller than the title")
+  assert(pc._level == (f._level or 2) + 3)
 end)
 
 test("the corner buttons: one row at the top left, each art 16 tall, clear of N; the sun at the top right", function()
@@ -145,11 +167,11 @@ test("the corner buttons: one row at the top left, each art 16 tall, clear of N;
   local tb = MinimapCluster.Tracking.Button
   assert(near(23 * tb:GetEffectiveScale() / f:GetEffectiveScale(), 16 / (43 / 46)), "tracking art")
   assert(near(23 * GameTimeFrame:GetEffectiveScale() / f:GetEffectiveScale(), 16 / (44 / 46)), "calendar art")
-  -- each on the row's middle (16.5 down), left to right, 2 apart
+  -- each on the row's middle (22.75 down: under the title), left to right, 2 apart
   for i, it in ipairs(items) do
     local p = pt(it.b)
     local k = it.b:GetEffectiveScale() / f:GetEffectiveScale()
-    assert(p[1] == "CENTER" and p[2] == f and p[3] == "TOPLEFT" and near(p[5] * k, -16.5), "row middle " .. i)
+    assert(p[1] == "CENTER" and p[2] == f and p[3] == "TOPLEFT" and near(p[5] * k, -22.75), "row middle " .. i)
     assert(near(p[4] * k, it.x + it.wPlaced / 2), "placed " .. i)
     if i > 1 then assert(near(it.x, items[i - 1].x + items[i - 1].wPlaced + 2 * L.shrink)) end
   end
@@ -159,7 +181,7 @@ test("the corner buttons: one row at the top left, each art 16 tall, clear of N;
   local d = MinimapCluster.DielFrame
   local k = d:GetEffectiveScale() / f:GetEffectiveScale()
   assert(near(42 * k, 20))
-  assert(near(pt(d)[4] * k, 265 - 3.5 - 4 - 10) and near(pt(d)[5] * k, -16.5))
+  assert(near(pt(d)[4] * k, 265 - 3.5 - 4 - 10) and near(pt(d)[5] * k, -22.75))
   -- placed again: the same (scales measured, not compounded)
   local s1 = MinimapCluster.Tracking._scale
   MinimapCluster:UpdateMinimapConfig(); L.PlaceChrome(); L.PlaceChrome()
@@ -206,8 +228,8 @@ test("quiet until used: dim at rest, full while the cursor is over the map, a sh
   Run(0.3)
   assert(near(GameTimeFrame._alpha, 0.55) and not zin._shown, "faded back")
   assert(near(B.border.pieces.T._vc[3], 1))
-  -- the zone, the coordinates, the compass and the divider never fade
-  assert(L.row._alpha == 1 and L.compass[1].text._alpha == 1 and L.divider._alpha == 1)
+  -- the title, the compass and the divider never fade
+  assert((L.title._alpha or 1) == 1 and L.compass[1].text._alpha == 1 and L.divider._alpha == 1)
 end)
 
 test("zoom: + over - in the map's bottom right (the header's sizes), above the divider and clear of S; the wheel zooms", function()
@@ -220,37 +242,13 @@ test("zoom: + over - in the map's bottom right (the header's sizes), above the d
   assert(MOCK.zoomed == 1)
 end)
 
-test("for Hereabouts (API 5): its bar as the nameplate: our frame square, the coordinates on its bar left of its buttons", function()
-  local bar = CreateFrame("Button", "HereaboutsBar", UIParent)
-  bar._w, bar._h, bar._strata, bar._level = 230, 18, "MEDIUM", 15
-  local zt = obj("HereaboutsZone"); zt._parent = bar
+test("for Hereabouts (API 5): joined below, the frame stays square; no SetNameplate", function()
+  assert(SiobiMinimap.SetNameplate == nil)
   SiobiMinimap.SetJoinedBelow(true)
-  assert(near(L.Extra(), 18) and L.row.fill._shown, "joined, before the bar: our row on its own fill")
-  SiobiMinimap.SetNameplate(bar, zt, 53)
-  assert(L.plate and L.Extra() == 0 and near(pt(f, 2)[5], -3), "square again: the list starts at the map's bottom edge")
-  assert(near(MinimapCluster._h, 265))
-  assert(not L.row._shown, "our row goes")
-  local pc = MinimapCluster.MinimapContainer.PlayerCoords
-  local c = pt(pc.CoordText)
-  assert(c[1] == "RIGHT" and c[2] == bar and near(c[4], -53) and c[5] == 0)
-  assert(pc._strata == "MEDIUM" and pc._level == 18, "over the bar's background")
-  -- the zone gets the rest: 230 - 4 - 53, less the coordinates (none written yet)
-  assert(near(zt._w, 230 - 4 - 53), tostring(zt._w))
-  pc.CoordText._text = "52.3, 41.7"
-  pc.CoordText.GetStringWidth = function() return 60 end
-  pc.CoordText:SetText("52.3, 41.7")
-  assert(near(zt._w, 230 - 4 - 53 - 60 - 6), "room for the coordinates: " .. tostring(zt._w))
-  pc.CoordText.GetStringWidth = function() return 40 end
-  pc.CoordText:SetText("5.3, 1.7")
-  assert(near(zt._w, 230 - 4 - 53 - 60 - 6), "no jitter while you walk")
-  -- the zone's button out of the bar's way
-  local z = MinimapCluster.ZoneTextButton
-  assert(z._w == 1 and pt(z)[2] == f)
-  -- gone (the list folded off, detached): our row back
-  SiobiMinimap.SetNameplate(nil)
-  assert(not L.plate and L.row._shown and near(L.Extra(), 18) and pt(pc.CoordText)[2] == L.row)
+  assert(L.Extra() == 0 and near(pt(f, 2)[5], -3) and near(MinimapCluster._h, 265))
+  assert(pt(L.title)[2] == f, "the title stays on our top border")
   SiobiMinimap.SetJoinedBelow(false)
-  assert(near(L.Extra(), 18.5) and not L.row.fill._shown)
+  assert(near(pt(f, 2)[5], -3))
   assert(next(ns.errors) == nil, "no errors caught")
 end)
 
@@ -273,7 +271,7 @@ test("rotate minimap: the letters slide along the lip to their directions (facin
   local edge = 259 / 2 - 9
   local N, E = L.compass[1], L.compass[2]
   assert(near(pt(N.text)[4], edge) and near(pt(N.text)[5], 0, 1e-6), "N on the right")
-  assert(near(pt(E.text)[4], 0, 1e-6) and near(pt(E.text)[5], -edge), "E at the bottom")
+  assert(near(pt(E.text)[4], 0, 1e-6) and near(pt(E.text)[5], -(edge - 4)), "E at the bottom, S's height")
   assert(near(N.tick._rot, -math.pi / 2) and N.tick._shown)
   -- 45 degrees: on the lip's corner, never inside it
   GetPlayerFacing = function() return math.pi / 4 end
@@ -297,7 +295,7 @@ test("Edit Mode, a loading screen and Blizzard's header calls don't bring the he
   assert(pt(AddonCompartmentFrame)[2] == f, "the add-on button back in our row (Blizzard had hung it under the calendar)")
   assert(MinimapCluster.ZoneTextButton._alpha == 0)
   MinimapCluster:Layout()
-  assert(near(MinimapCluster._h, 265 + 18.5), "Edit Mode's box: the frame and our row")
+  assert(near(MinimapCluster._h, 265), "Edit Mode's box: the frame")
   assert(next(ns.errors) == nil, "no errors caught")
 end)
 

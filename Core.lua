@@ -10,8 +10,8 @@ ns.OUTER = 265          -- the frame across (MAP + 2 * INSET): Hereabouts' defau
 ns.LINE = 4.5          -- the border, across (Media/Border.tga: Hereabouts' bronze border)
 ns.PAD = 4              -- the header's buttons, the sun and the zoom buttons: this far clear of the border
 
--- look (1.2.0): "frame" (the default): the map as the player frame's well, the zone and coordinates on
--- a nameplate row under it, compass letters in the lip, the corner buttons dim until hovered (Look.lua);
+-- look (1.2.0): "frame" (the default): the map as the player frame's well, a map window: the zone as its
+-- title on the top border, the coordinates small on the map's glass, compass letters in the lip, the corner buttons dim until hovered (Look.lua);
 -- "header": 1.1.0's header across the top, the clock's plate and the coordinates' box
 ns.DEFAULTS = { enabled = true, buttonsInMenu = true, look = "frame" }
 
