@@ -32,6 +32,7 @@ local function Graph(R)
   local adj = {}
   for i, e in ipairs(R.edges) do
     local a, b, len, pts = e[1], e[2], e[3], e[4]
+    local cost = e[5] or len      -- weighted: roads cost less than open ground
     local na = R.nodes[a]
     -- geometry runs a -> b; check rather than assume
     if na and Dist(pts[1], pts[2], na.x, na.y) > Dist(pts[#pts - 1], pts[#pts], na.x, na.y) then
@@ -40,8 +41,8 @@ local function Graph(R)
       e[4] = rev
     end
     adj[a] = adj[a] or {}; adj[b] = adj[b] or {}
-    table.insert(adj[a], { to = b, len = len, edge = i, fwd = true })
-    table.insert(adj[b], { to = a, len = len, edge = i, fwd = false })
+    table.insert(adj[a], { to = b, len = len, cost = cost, edge = i, fwd = true })
+    table.insert(adj[b], { to = a, len = len, cost = cost, edge = i, fwd = false })
   end
   R.adj = adj
   return adj
@@ -98,7 +99,7 @@ local function Network(R, starts, goals)
     if d <= (dist[n] or math.huge) then
       if goalCost[n] and d + goalCost[n] < best then best, bestN = d + goalCost[n], n end
       for _, a in ipairs(adj[n] or {}) do
-        local nd = d + a.len
+        local nd = d + a.cost
         if nd < (dist[a.to] or math.huge) then
           dist[a.to] = nd; prev[a.to] = n; via[a.to] = a
           G.Push(heap, nd, a.to)

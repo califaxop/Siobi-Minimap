@@ -15,14 +15,14 @@ Every computed route is `APPROXIMATE` at best: nothing here has been walked yet.
 | Legs walked to near the destination, then direction only | 14 |
 | Routing errors (the engine raised an error) | 0 |
 | Traversed / reached / false confidence / hard failures | not yet (milestone 4) |
-| Obstacles met and named by a warning within 25 yd | 138 |
+| Obstacles met and named by a warning within 25 yd | 52 |
 | **Unwarned obstacle hits (independent check)** | **0** |
 | DIRECTION_ONLY legs that carry a path | 0 |
-| The check's sensitivity: obstacles it finds on the same paths with every warning removed | 138 |
+| The check's sensitivity: obstacles it finds on the same paths with every warning removed | 52 |
 
 ## 2. Three separate measures
 
-- **Geographic coverage:** 279424 of the region's 445600 terrain cells (in Elwynn, Westfall and Duskwood) are walkable in the grid (63%); the rest are blocked slopes, buildings, holes or sea. 153 named places and sub-zones are attached to the network (1114 nodes in all).
+- **Geographic coverage:** 279424 of the region's 445600 terrain cells (in Elwynn, Westfall and Duskwood) are walkable in the grid (63%); the rest are blocked slopes, buildings, holes or sea. 339 named places and sub-zones are attached to the network (1596 nodes in all).
 - **Route-data coverage:** 9 of 28 planned catalogue routes have a full computed path; 19 end in direction-only guidance (honestly, with the reason).
 - **Traversal validation:** none yet.
 
@@ -32,35 +32,35 @@ Lengths in yards. *Ratio* is the path length over the straight line. Coordinates
 
 | Route | Stops (how each was found) | Class | Length (ratio) | First guidance | Warnings | Unwarned |
 |---|---|---|---|---|---|---|
-| DMB-01 | Razor Hill (place) → Kolkar Crag (subzone) | APPROXIMATE | 1797 (1.37) | Head south | CROSSING_UNVERIFIED, STEEP×5 | none |
-| DMB-02 | The Crossroads (place) → The Forgotten Pools (subzone) | APPROXIMATE | 1052 (1.18) | Head west | CROSSING_UNVERIFIED, STEEP×2 | none |
-| DMB-03 | Bloodhoof Village (place) → Winterhoof Water Well (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 566 (1.45) | Head north | INSIDE_STRUCTURE | none |
-| DMB-04 | Razor Hill (place) → Sen'jin Village (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1450 (1.27) | Head south | CROSSING_UNVERIFIED, INSIDE_STRUCTURE, STEEP×5 | none |
+| DMB-01 | Razor Hill (place) → Kolkar Crag (subzone) | APPROXIMATE | 1536 (1.17) | Head south | STEEP×11 | none |
+| DMB-02 | The Crossroads (place) → The Forgotten Pools (subzone) | APPROXIMATE | 957 (1.08) | Head northwest | CROSSING_UNVERIFIED | none |
+| DMB-03 | Bloodhoof Village (place) → Winterhoof Water Well (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 641 (1.64) | Head north | INSIDE_STRUCTURE | none |
+| DMB-04 | Razor Hill (place) → Sen'jin Village (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1337 (1.17) | Head south | INSIDE_STRUCTURE, STEEP×9 | none |
 | DMB-05 | Razor Hill (place) → Orgrimmar, Durotar (flight master) | DIRECTION_ONLY (OUTSIDE_VALIDATED_REGION) | — (straight 1430) | Head north | OUTSIDE_VALIDATED_REGION | none |
-| DMB-06 | The Crossroads (place) → Camp Taurajo (place) | APPROXIMATE | 3145 (1.55) | Head south | STEEP×5 | none |
-| DMB-07 | Razor Hill (place) → Far Watch Post (subzone) → The Crossroads (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1635 (1.50); 1570 (1.27) | Head north; Head southwest | CROSSING_UNVERIFIED, INSIDE_STRUCTURE×2, STEEP×4, ZONE_TRANSITION_UNVERIFIED | none |
-| DMB-08 | Bloodhoof Village (place) → Camp Taurajo (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1931 (1.26) | Head north | INSIDE_STRUCTURE, STEEP, ZONE_TRANSITION_UNVERIFIED | none |
+| DMB-06 | The Crossroads (place) → Camp Taurajo (place) | APPROXIMATE | 2468 (1.21) | Head south | STEEP | none |
+| DMB-07 | Razor Hill (place) → Far Watch Post (subzone) → The Crossroads (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1390 (1.28); 1589 (1.28) | Head south; Head west | CROSSING_UNVERIFIED, INSIDE_STRUCTURE×2, STEEP×9, ZONE_TRANSITION_UNVERIFIED | none |
+| DMB-08 | Bloodhoof Village (place) → Camp Taurajo (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1687 (1.11) | Head north | INSIDE_STRUCTURE, ZONE_TRANSITION_UNVERIFIED | none |
 | DMB-09 | Sen'jin Village (place) → Echo Isles (subzone) | DIRECTION_ONLY (NO_PATH) | — (straight 653) | Head southeast | INSIDE_STRUCTURE, NO_PATH | none |
 | DMB-10 | Ratchet (place) → The Merchant Coast (subzone) | DIRECTION_ONLY (NO_PATH) | — (straight 705) | Head southeast | NO_PATH, WATER_DESTINATION | none |
-| DMB-11 | Valley of Trials (subzone) → Razor Hill (place) | APPROXIMATE | 2563 (2.91) | Head west | CROSSING_UNVERIFIED, STEEP×7, ZONE_TRANSITION_UNVERIFIED×2 | none |
-| DMB-12 | Camp Narache (place) → Bloodhoof Village (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1119 (1.87) | Head east | INSIDE_STRUCTURE×2, STEEP×2 | none |
-| DMB-13 | The Crossroads (place) → Crossroads, The Barrens (flight master) | APPROXIMATE | 68 (1.19) | Head west | none | none |
+| DMB-11 | Valley of Trials (subzone) → Razor Hill (place) | APPROXIMATE | 1793 (2.04) | Head south | STEEP×11 | none |
+| DMB-12 | Camp Narache (place) → Bloodhoof Village (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1165 (1.94) | Head east | INSIDE_STRUCTURE×2, STEEP | none |
+| DMB-13 | The Crossroads (place) → Crossroads, The Barrens (flight master) | APPROXIMATE | 65 (1.14) | Head west | none | none |
 | DMB-14 | Razor Hill → Razor Hill Barracks door | — | — | — | in game only | — |
-| DMB-15 | The Crossroads (place) → Wailing Caverns (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 807 (1.12) | Head west | INSIDE_STRUCTURE, LARGE_STRUCTURE×2, STEEP×3 | none |
+| DMB-15 | The Crossroads (place) → Wailing Caverns (place) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 1032 (1.43) | Head south | INSIDE_STRUCTURE, LARGE_STRUCTURE | none |
 | DMB-16 | Bloodhoof Village (place) → Thunder Bluff, Mulgore (flight master) | DIRECTION_ONLY (OUTSIDE_VALIDATED_REGION) | — (straight 1204) | Head north | OUTSIDE_VALIDATED_REGION | none |
-| DMB-17 | The Crossroads (place) → Ratchet (place) | APPROXIMATE | 1739 (1.52) | Head south | CROSSING_UNVERIFIED, STEEP×2 | none |
+| DMB-17 | The Crossroads (place) → Ratchet (place) | APPROXIMATE | 1305 (1.14) | Head southeast | none | none |
 | DMB-18 | Razor Hill (place) → Skull Rock (subzone) | DIRECTION_ONLY (NO_PATH) | — (straight 1137) | Head north | INSIDE_STRUCTURE, NO_PATH | none |
-| DMB-19 | Razor Hill (place) → Thunder Ridge (subzone) | APPROXIMATE | 969 (1.15) | Head north | STEEP×5 | none |
+| DMB-19 | Razor Hill (place) → Thunder Ridge (subzone) | APPROXIMATE | 1115 (1.33) | Head north | STEEP×7 | none |
 | DMB-20 | Valley of Trials → Burning Blade Coven entrance | — | — | — | in game only | — |
-| DMB-21 | Bloodhoof Village (place) → The Venture Co. Mine (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 928 (1.20) | Head north | CROSSING_UNVERIFIED, INSIDE_STRUCTURE, STEEP | none |
-| DMB-22 | The Crossroads (place) → Dreadmist Peak (subzone) | APPROXIMATE | 1126 (1.23) | Head west | STEEP×5 | none |
-| DMB-23 | Bloodhoof Village (place) → Windfury Ridge (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 2328 (1.33) | Head north | CROSSING_UNVERIFIED, INSIDE_STRUCTURE, STEEP×2 | none |
-| DMB-24 | Ratchet (place) → The Tidus Stair (subzone) | APPROXIMATE | 824 (1.63) | Head west | STEEP×6 | none |
+| DMB-21 | Bloodhoof Village (place) → The Venture Co. Mine (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 929 (1.20) | Head north | CROSSING_UNVERIFIED, INSIDE_STRUCTURE, STEEP | none |
+| DMB-22 | The Crossroads (place) → Dreadmist Peak (subzone) | APPROXIMATE | 1385 (1.51) | Head northwest | CROSSING_UNVERIFIED, STEEP×2 | none |
+| DMB-23 | Bloodhoof Village (place) → Windfury Ridge (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 2496 (1.42) | Head north | CROSSING_UNVERIFIED, INSIDE_STRUCTURE, STEEP×2, STRUCTURE_AT_CROSSING | none |
+| DMB-24 | Ratchet (place) → The Tidus Stair (subzone) | APPROXIMATE | 845 (1.67) | Head west | STEEP×5 | none |
 | DMB-25 | Sen'jin Village (place) → Darkspear Strand (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 190 (1.06) | Head south | INSIDE_STRUCTURE | none |
-| DMB-26 | The Crossroads (place) → Boulder Lode Mine (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 3414 (1.67) | Head west | CROSSING_UNVERIFIED, INSIDE_STRUCTURE, STEEP×14, STRUCTURE_AT_CROSSING | none |
-| DMB-27 | Razor Hill (place) → Tiragarde Keep (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 574 (1.00) | Head south | INSIDE_STRUCTURE, STEEP | none |
+| DMB-26 | The Crossroads (place) → Boulder Lode Mine (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 2736 (1.34) | Head northwest | INSIDE_STRUCTURE | none |
+| DMB-27 | Razor Hill (place) → Tiragarde Keep (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 652 (1.14) | Head south | INSIDE_STRUCTURE, STEEP×4 | none |
 | DMB-28 | Ratchet (place) → The Great Sea (subzone) | DIRECTION_ONLY (WATER_DESTINATION) | — (straight 2863) | Head east | WATER_DESTINATION | none |
-| DMB-29 | The Crossroads (place) → The Sludge Fen (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 2778 (1.75) | Head west | CROSSING_UNVERIFIED, INSIDE_STRUCTURE, STEEP×12, STRUCTURE_AT_CROSSING | none |
+| DMB-29 | The Crossroads (place) → The Sludge Fen (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 3111 (1.96) | Head northwest | CROSSING_UNVERIFIED, INSIDE_STRUCTURE, STEEP×2, STRUCTURE_AT_CROSSING×2 | none |
 | DMB-30 | Bloodhoof Village (place) → Stonebull Lake (subzone) | DIRECTION_ONLY (INSIDE_STRUCTURE) | 177 (1.21) | Head north | INSIDE_STRUCTURE | none |
 
 ## 4. Known problem locations
@@ -71,7 +71,7 @@ None.
 
 ## 5. Data sources
 
-- Build 71309 (`wowf` branch), gen_ground 3. Terrain: 256 ADT tiles (root and obj0 files, by fileDataID, listed in `tools/validation/out/DMB_side.json`). Client tables: AreaPOI, AreaTable, TaxiNodes, TaxiPath, TaxiPathNode, LiquidType, UiMap, UiMapAssignment.
+- Build 71309 (`wowf` branch), gen_ground 4. Terrain: 256 ADT tiles (root and obj0 files, by fileDataID, listed in `tools/validation/out/DMB_side.json`). Client tables: AreaPOI, AreaTable, TaxiNodes, TaxiPath, TaxiPathNode, LiquidType, UiMap, UiMapAssignment.
 - Assumptions: slope over 50° blocks, over 40° is steep; water deeper than 1 yd is swum; a building box over 250 yd is a large structure (walkable, warned), smaller ones block at their height. Thresholds for this check: runs of at least water 3, sea 3, cliff 4, steep 8, structure 2, large 2, hole 2, outside 2 yd.
 - The router ran from the addon's own files under lua5.1: `Data/Places.lua`, `Data/Taxi.lua`, `Data/TaxiPaths.lua`, `Data/Transport.lua`, `Data/Zones.lua`, `Data/Ground_EWD.lua`, `Data/Ground_DMB.lua`, `Data/Overrides.lua`, `Data/Validation_DMB.lua`, `GroundRouting.lua`, `RouteEngine.lua`, `WorldData.lua`.
 
@@ -102,6 +102,13 @@ EWD stays generated and checked offline.
   ground with a warning, when the terrain's triangles show a walkable way across it.
 - The independent check reads slope from the same triangles (2-yd detail).
 - Steep ground inside a large structure's area keeps both warnings (a new cell class).
+- gen_ground 4 (roads): routes follow the roads. A cell is road where at least 40% of its ground
+  shows a road texture, read from the terrain's own texture layers (tex0 files); a texture is a
+  road when its client file name has "road" or "cobblestone" (names from wago.tools' file list of the
+  client, kept in `tools/validation/textures.json`). Roads cost 0.6 of open ground, so a route joins
+  the nearest road, follows it and leaves it near the destination; road anchors every ~170 yd put
+  every road in the network. Steepness now also comes from the triangles, and a steep road stays
+  warned. Prompted by an in-game report (test5): a Durotar route led into a canyon.
 
 ### Recommended corrections (not made yet)
 

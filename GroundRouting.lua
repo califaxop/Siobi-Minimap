@@ -10,11 +10,13 @@ ns.Ground = G
 
 G.CONF = { VERIFIED = "VERIFIED", APPROXIMATE = "APPROXIMATE", DIRECTION_ONLY = "DIRECTION_ONLY" }
 -- cell classes (must match tools/gen_ground.py)
-local OUT, WALK, STEEP, SWIM, BIG, B_SLOPE, B_STRUCT, B_HOLE, B_SEA, BIG_STEEP = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
+local OUT, WALK, STEEP, SWIM, BIG, B_SLOPE, B_STRUCT, B_HOLE, B_SEA, BIG_STEEP, ROAD, ROAD_STEEP = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 G.CLASS = { OUT = OUT, WALK = WALK, STEEP = STEEP, SWIM = SWIM, BIG = BIG, B_SLOPE = B_SLOPE, B_STRUCT = B_STRUCT, B_HOLE = B_HOLE, B_SEA = B_SEA,
-  BIG_STEEP = BIG_STEEP }   -- steep ground inside a large structure's area
-local WALKABLE = { [WALK] = true, [STEEP] = true, [SWIM] = true, [BIG] = true, [BIG_STEEP] = true }
-local COST = { [WALK] = 1.0, [STEEP] = 1.3, [SWIM] = 1.7, [BIG] = 1.0, [BIG_STEEP] = 1.3 }
+  BIG_STEEP = BIG_STEEP,    -- steep ground inside a large structure's area
+  ROAD = ROAD,               -- painted with a road texture: preferred (tools/gen_ground.py)
+  ROAD_STEEP = ROAD_STEEP } -- a road on steep ground: preferred, and warned as steep
+local WALKABLE = { [WALK] = true, [STEEP] = true, [SWIM] = true, [BIG] = true, [BIG_STEEP] = true, [ROAD] = true, [ROAD_STEEP] = true }
+local COST = { [WALK] = 1.0, [STEEP] = 1.3, [SWIM] = 1.7, [BIG] = 1.0, [BIG_STEEP] = 1.3, [ROAD] = 0.6, [ROAD_STEEP] = 0.8 }
 G.WALKABLE = WALKABLE
 
 -- warning texts (VALIDATION §3); severity "caution" keeps the segment APPROXIMATE
@@ -148,7 +150,7 @@ function G.Warnings(R, pts)
     else
       swimStart, swimW = nil, nil
     end
-    if cls == STEEP or cls == BIG_STEEP then
+    if cls == STEEP or cls == BIG_STEEP or cls == ROAD_STEEP then
       steepRun = steepRun + 1
       if steepRun == 1 then steepW = add("STEEP", cell) end     -- one cell is enough (a single quad can be over 50°)
       extend(steepW, cell)

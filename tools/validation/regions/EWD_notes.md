@@ -68,6 +68,13 @@
   way across it. Twilight Grove (EWD-15) is now reachable; Northshire → Goldshire (EWD-11) is
   1.79× the straight line (was 1.98×). The independent check now reads slope from the same
   triangles. Steep ground inside a large structure's area keeps both warnings.
+- gen_ground 4 (roads): routes follow the roads. A cell is road where at least 40% of its ground
+  shows a road texture, read from the terrain's own texture layers (tex0 files); a texture is a
+  road when its client file name has "road" or "cobblestone" (names from wago.tools' file list of the
+  client, kept in `tools/validation/textures.json`). Roads cost 0.6 of open ground, so a route joins
+  the nearest road, follows it and leaves it near the destination; road anchors every ~170 yd put
+  every road in the network. Steepness now also comes from the triangles, and a steep road stays
+  warned. Prompted by an in-game report (test5): a Durotar route led into a canyon.
 
 ### Recommended corrections (not made yet)
 

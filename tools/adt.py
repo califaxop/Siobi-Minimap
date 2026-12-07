@@ -140,3 +140,58 @@ def read_obj0(data):
                 y0, y1 = ORIGIN - hi[0], ORIGIN - lo[0]
                 out.append((name, uid, flags, (x0, x1, y0, y1, lo[1], hi[1])))
     return out
+
+
+def _alpha(data, off, flags, big=True):
+    """One layer's 64x64 alpha map (0..1) from MCAL at off."""
+    import numpy as np
+    if flags & 0x200:                       # compressed: runs of fill or copy
+        out, i = bytearray(), off
+        while len(out) < 4096:
+            b = data[i]; i += 1
+            n = b & 0x7F
+            if b & 0x80:
+                out += bytes([data[i]]) * n; i += 1
+            else:
+                out += data[i:i + n]; i += n
+        a = np.frombuffer(bytes(out[:4096]), dtype=np.uint8)
+    elif big:
+        a = np.frombuffer(data[off:off + 4096], dtype=np.uint8)
+    else:
+        raw = np.frombuffer(data[off:off + 2048], dtype=np.uint8)
+        a = np.empty(4096, dtype=np.uint8)
+        a[0::2] = (raw & 0x0F) * 17
+        a[1::2] = (raw >> 4) * 17
+    return a.reshape(64, 64).astype(np.float32) / 255.0
+
+
+def read_tex0(data, big=True):
+    """Texture layers of the 256 chunks of a tex0 tile: list (chunk order) of [(fileDataID, weight 64x64)].
+    A layer's weight is how much of it shows: its alpha times what the layers above leave visible."""
+    import numpy as np
+    mdid = []
+    chunks_out = []
+    for tag, off, size in chunks(data):
+        if tag == "MDID":
+            mdid = list(struct.unpack_from("<%dI" % (size // 4), data, off))
+        elif tag == "MCNK":
+            layers, mcal = [], None
+            for t2, o2, s2 in chunks(data, off, off + size):
+                if t2 == "MCLY":
+                    layers = [struct.unpack_from("<4I", data, o2 + 16 * k) for k in range(s2 // 16)]
+                elif t2 == "MCAL":
+                    mcal = o2
+            alphas = []
+            for k, (tex, flags, aoff, _) in enumerate(layers):
+                if k == 0 or not (flags & 0x100) or mcal is None:
+                    alphas.append(np.ones((64, 64), np.float32) if k == 0 else np.zeros((64, 64), np.float32))
+                else:
+                    alphas.append(_alpha(data, mcal + aoff, flags, big))
+            out, above = [], np.ones((64, 64), np.float32)
+            for k in range(len(layers) - 1, -1, -1):
+                w = alphas[k] * above
+                above = above * (1 - alphas[k])
+                fid = mdid[layers[k][0]] if layers[k][0] < len(mdid) else 0
+                out.append((fid, w))
+            chunks_out.append(out)
+    return chunks_out

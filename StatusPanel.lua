@@ -92,7 +92,14 @@ function SP.Update(s)
   local f = SP.Ensure()
   if not (ns.db.nav.statusPanel and s and SiobiMinimap.Navigation and SiobiMinimap.Navigation.IsNavigating()) then f:Hide() return end
   local L = SP.Lines(s)
-  for i = 1, LINES do f.text[i]:SetText(L[i] or "") end
+  -- the panel grows to fit its longest line (up to 420 px), so nothing is cut off
+  local need = WIDTH
+  for i = 1, LINES do
+    f.text[i]:SetText(L[i] or "")
+    local w = f.text[i].GetStringWidth and f.text[i]:GetStringWidth() or 0
+    if w + 16 > need then need = w + 16 end
+  end
+  if f.SetWidth then f:SetWidth(math.min(420, math.ceil(need))) end
   f:SetHeight(16 + math.max(1, #L) * 13)
   f:Show()
 end

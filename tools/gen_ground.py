@@ -27,7 +27,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 import adt
 
-VERSION = "gen_ground 3"
+VERSION = "gen_ground 4"
 U = adt.UNIT
 CELL = 2 * U
 SLOPE_BLOCK, SLOPE_STEEP = 50.0, 40.0
@@ -38,9 +38,16 @@ SPLIT_LEN = 150.0
 SIMPLIFY = 6.0
 
 # cell classes (byte = class + 16 * zone index)
-OUT, WALK, STEEP, SWIM, BIG, B_SLOPE, B_STRUCT, B_HOLE, B_SEA, BIG_STEEP = range(10)
-WALKABLE = (WALK, STEEP, SWIM, BIG, BIG_STEEP)
-COST = {WALK: 1.0, STEEP: 1.3, SWIM: 1.7, BIG: 1.0, BIG_STEEP: 1.3}
+OUT, WALK, STEEP, SWIM, BIG, B_SLOPE, B_STRUCT, B_HOLE, B_SEA, BIG_STEEP, ROAD, ROAD_STEEP = range(12)
+WALKABLE = (WALK, STEEP, SWIM, BIG, BIG_STEEP, ROAD, ROAD_STEEP)
+COST = {WALK: 1.0, STEEP: 1.3, SWIM: 1.7, BIG: 1.0, BIG_STEEP: 1.3, ROAD: 0.6, ROAD_STEEP: 0.8}
+# roads: where the terrain is painted with a road texture (tools/validation/textures.json names the
+# client's texture files; a name with "road" or "cobblestone" is a road)
+ROAD_SHARE = 0.4          # a cell is road when at least this share of its ground shows a road texture
+ROAD_ANCHOR_BLOCK = 20    # one road anchor per 20x20 cells (167 yd) that holds road
+import re
+_TEX = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "validation", "textures.json")))
+ROAD_TEX = {int(k) for k, v in _TEX.items() if v and re.search(r"road|cobblestone", v, re.I)}
 ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+/"
 
 
@@ -63,6 +70,7 @@ class Terrain:
         self.V = np.full((nv_r, nv_c), np.nan, dtype=np.float32)      # vertex heights (4.17 yd)
         nu_r, nu_c = nty * 128, ntx * 128
         self.M = np.full((nu_r, nu_c), np.nan, dtype=np.float32)      # inner vertex heights (unit centres)
+        self.road = np.zeros((nu_r, nu_c), dtype=np.float32)          # share of road texture per unit
         self.area = np.zeros((nu_r, nu_c), dtype=np.int32)            # per unit square
         self.hole = np.zeros((nu_r, nu_c), dtype=bool)
         self.wlevel = np.full((nu_r, nu_c), np.nan, dtype=np.float32)
@@ -111,6 +119,11 @@ class Terrain:
                                         if np.isnan(cur) or maxh > cur:
                                             self.wlevel[r0 + i, c0 + j] = maxh
                                             self.wkind[r0 + i, c0 + j] = kind
+                for k, layers in enumerate(adt.read_tex0(adt.fetch(ids[3]))):
+                    rw = sum((w for fid, w in layers if fid in ROAD_TEX), np.zeros((64, 64), np.float32))
+                    if rw.any():
+                        iy, ix = divmod(k, 16)
+                        self.road[br + iy * 8:br + iy * 8 + 8, bc + ix * 8:bc + ix * 8 + 8] = rw.reshape(8, 8, 8, 8).mean(axis=(1, 3))
                 for name, uid, flags, box in adt.read_obj0(adt.fetch(ids[1])):
                     self.structs[uid] = (name, box)
 
@@ -209,8 +222,11 @@ def build_grid(T, zones, top):
     for a_id in np.unique(area):
         toparea[int(a_id)] = top(int(a_id))
     ztop = np.vectorize(lambda v: zidx.get(toparea.get(int(v), 0), 0))(area)
+    # steepness from the triangles (2-yd detail): two quarters over 40 deg, or one over 50
+    Qc = np.nan_to_num(quarter_slopes(V, T.M)[:nr * 4, :nc * 4], nan=0.0).reshape(nr, 4, nc, 4)
+    tri_steep = ((Qc > SLOPE_STEEP).sum(axis=(1, 3)) >= 2) | (Qc > SLOPE_BLOCK).any(axis=(1, 3))
     cls[:] = WALK
-    cls[any_steep] = STEEP
+    cls[any_steep | tri_steep] = STEEP
     cls[wet_n >= 1] = SWIM          # one wet unit is enough: narrow streams are crossings too (validation, EWD-11)
     cls[steep_n >= 2] = B_SLOPE
     # the 4-yd squares smooth narrow ramps and canyon roads into cliffs: a cell the coarse rule blocks
@@ -220,6 +236,9 @@ def build_grid(T, zones, top):
     T.rescued = int(rescued.sum())
     cls[holes] = B_HOLE
     cls[sea] = B_SEA
+    roadc = blk(T.road).mean(axis=2) >= ROAD_SHARE
+    cls[roadc & (cls == WALK)] = ROAD
+    cls[roadc & (cls == STEEP)] = ROAD_STEEP
     cls[nan] = OUT
     cls[ztop == 0] = OUT
     zone[:] = ztop
@@ -377,6 +396,17 @@ def anchors(T, cls, zone, area, ok, region, csv_dir, names, top):
         za_n, zb_n = names.get(zn.get(int(za), 0), "?"), names.get(zn.get(int(zb), 0), "?")
         add("zonecrossing", "%s – %s border" % tuple(sorted((za_n, zb_n))), "terrain@%d" % region["build"], x, y,
             extra={"id": "xing:%d" % k, "width": round(len(rr) * CELL)})
+    # roads: one anchor per block that holds road, so every road is in the network
+    road = np.isin(cls % 16, (ROAD, ROAD_STEEP))
+    B = ROAD_ANCHOR_BLOCK
+    for br in range(0, cls.shape[0], B):
+        for bc in range(0, cls.shape[1], B):
+            rr, cc = np.where(road[br:br + B, bc:bc + B])
+            if len(rr) < 3:
+                continue
+            j = int(np.argmin((rr - B / 2) ** 2 + (cc - B / 2) ** 2))
+            x, y = T.cell_center(br + rr[j], bc + cc[j])
+            add("road", "road", "texture@%d" % region["build"], x, y, extra={"id": "road:%d_%d" % (br + rr[j], bc + cc[j])})
     for a in out:
         if not a["cell"]:
             print("anchor dropped (no walkable cell within 100 yd): %s %s at %.0f, %.0f" % (a["kind"], a["name"], a["x"], a["y"]))
@@ -525,8 +555,10 @@ def main(region_path, csv_dir, out_dir):
                 continue
             simple = simplify(T, cls, seg, SIMPLIFY)
             L = sum(math.dist(seg[i], seg[i + 1]) for i in range(len(seg) - 1))
+            cc_ = [COST[int(cls[divmod(c, nc)]) % 16] for c in chain[s:e + 1]]
+            W = sum(math.dist(seg[i], seg[i + 1]) * (cc_[i] + cc_[i + 1]) / 2 for i in range(len(seg) - 1))
             total += L
-            edges.append(dict(a=a, b=b, len=round(L, 1), pts=[(round(p[0]), round(p[1])) for p in simple]))
+            edges.append(dict(a=a, b=b, len=round(L, 1), cost=round(W, 1), pts=[(round(p[0]), round(p[1])) for p in simple]))
     # write the Lua data file
     rows = [rle([int(cls[r, c] + 16 * zone[r, c]) for c in range(nc)]) for r in range(nr)]
     zl = ",".join("[%d]=%d" % (i + 1, region["zones"][str(z)]) for i, z in enumerate(zones))
@@ -551,7 +583,7 @@ def main(region_path, csv_dir, out_dir):
             f.write("    {" + ",".join(parts) + "},\n")
         f.write("  },\n  edges = {\n")
         for e in edges:
-            f.write("    {%d,%d,%s,{%s}},\n" % (e["a"], e["b"], e["len"], ",".join("%d,%d" % p for p in e["pts"])))
+            f.write("    {%d,%d,%s,{%s},%s},\n" % (e["a"], e["b"], e["len"], ",".join("%d,%d" % p for p in e["pts"]), e["cost"]))
         f.write("  },\n}\n")
     side = dict(region=region["id"], X0=T.X0, Y0=T.Y0, cell=CELL, rows=nr, cols=nc, zones=zones,
                 files=T.files, big=[(u, n, b) for u, n, b in big], small=[(u, n, b) for u, n, b in small])
@@ -559,7 +591,7 @@ def main(region_path, csv_dir, out_dir):
     np.savez_compressed(os.path.join(os.path.dirname(region_path), "..", "out", "%s_terrain.npz" % region["id"]),
                         V=T.V, M=T.M, hole=T.hole, wlevel=T.wlevel, wkind=T.wkind, area=T.area, cls=cls, zone=zone)
     json.dump(side, open(os.path.join(os.path.dirname(region_path), "..", "out", "%s_side.json" % region["id"]), "w"))
-    counts = {k: int((cls == v).sum()) for k, v in dict(walk=WALK, steep=STEEP, swim=SWIM, big=BIG, bigsteep=BIG_STEEP, slope=B_SLOPE,
+    counts = {k: int((cls == v).sum()) for k, v in dict(walk=WALK, road=ROAD, roadsteep=ROAD_STEEP, steep=STEEP, swim=SWIM, big=BIG, bigsteep=BIG_STEEP, slope=B_SLOPE,
               structure=B_STRUCT, hole=B_HOLE, sea=B_SEA, out=OUT).items()}
     print("grid %dx%d cells; %s; %d cliff cells reopened by their triangles" % (nr, nc, counts, T.rescued))
     print("anchors %d (%s); pairs %d, linked %d; nodes %d, edges %d, %.1f km of path; structures %d small, %d large; file %d KB" % (

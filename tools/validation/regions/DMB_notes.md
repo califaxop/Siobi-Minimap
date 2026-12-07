@@ -25,6 +25,13 @@ EWD stays generated and checked offline.
   ground with a warning, when the terrain's triangles show a walkable way across it.
 - The independent check reads slope from the same triangles (2-yd detail).
 - Steep ground inside a large structure's area keeps both warnings (a new cell class).
+- gen_ground 4 (roads): routes follow the roads. A cell is road where at least 40% of its ground
+  shows a road texture, read from the terrain's own texture layers (tex0 files); a texture is a
+  road when its client file name has "road" or "cobblestone" (names from wago.tools' file list of the
+  client, kept in `tools/validation/textures.json`). Roads cost 0.6 of open ground, so a route joins
+  the nearest road, follows it and leaves it near the destination; road anchors every ~170 yd put
+  every road in the network. Steepness now also comes from the triangles, and a steep road stays
+  warned. Prompted by an in-game report (test5): a Durotar route led into a canyon.
 
 ### Recommended corrections (not made yet)
 

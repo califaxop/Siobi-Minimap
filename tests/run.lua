@@ -945,6 +945,28 @@ test("status panel: the destination, the class and heading, the first warning ah
   assert(L[2] == "Direction only · Head north" and L[3] == "! Outside the validated region — no ground data", table.concat(L, "|"))
 end)
 
+test("roads: routes follow the painted roads (Razor Hill to Sen'jin Village)", function()
+  ns.WorldData.Load()
+  local R = G.regions.DMB
+  local function nd(name) for _, n in ipairs(ns.NavData.ground.DMB.nodes) do if n.name == name then return n end end end
+  local A, B = nd("Razor Hill"), nd("Sen'jin Village")
+  local p = RE.Plan(1, A.x, A.y, B.x, B.y)
+  assert(p.points and p.length and p.length < 1.4 * p.straight, tostring(p.length) .. " vs " .. tostring(p.straight))
+  local onRoad, total = 0, 0
+  for i = 1, #p.points - 3, 2 do
+    local ax, ay, bx, by = p.points[i], p.points[i + 1], p.points[i + 2], p.points[i + 3]
+    local L = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+    for k = 0, math.floor(L / 4) do
+      local t = L > 0 and (k * 4 / L) or 0
+      local r, c = G.CellOf(R, ax + (bx - ax) * t, ay + (by - ay) * t)
+      local cls = G.Cell(R, r, c)
+      total = total + 1
+      if cls == G.CLASS.ROAD or cls == G.CLASS.ROAD_STEEP then onRoad = onRoad + 1 end
+    end
+  end
+  assert(onRoad / total >= 0.5, format("%.2f of the route on road", onRoad / total))
+end)
+
 test("/smm nav test: test builds only; go guides to the start, logs the walk, notes, result, report", function()
   local T = ns.NavTest
   T.Add()
