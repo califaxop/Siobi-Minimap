@@ -1,0 +1,9 @@
+{
+  "id": "EWD",
+  "name": "Elwynn Forest, Westfall, Duskwood",
+  "build": 71309,
+  "continent": 0,
+  "wdt": "/home/user/data/nav/terrain/ek.wdt",
+  "zones": { "12": 1429, "40": 1436, "10": 1431 },
+  "bbox": [-11733.3, -7940.0, -1935.4, 3016.7]
+}
