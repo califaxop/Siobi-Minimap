@@ -22,13 +22,14 @@ local BRONZE = B.BRONZE
 local HOVER = { 1, 0.86, 0.5 }    -- the border, lit
 local TINT = 0.5                  -- how far toward it while hovered (0: no tint)
 local ROW = 18                    -- the bottom row: each button this tall (its art)
-local GAP = 4                     -- between the row's slots (the count, the clock, the calendar's, the fold)
+local GAP = 3                     -- between the row's slots, their visible boxes (test 6: 3, was 4) (the count, the clock, the calendar's, the fold)
 local SUB_GAP = 1                 -- mail, beside the calendar in its slot
 local S_ROOM = 28                 -- kept clear at the bottom's middle, for S
 local ISLET_H = 20                -- the zone's pill, tall (its art's visible box); the icons beside it too
 local ISLET_PAD = 8               -- the name in from the pill's ends
 local ISLET_GAP = 2               -- the icons against the pill
-local ISLET_FILL = 0.65           -- (no art to cut: a plain plate)
+local ISLET_FILL = 0.92           -- (test 6) the pill's backing, near opaque: the map's icons never show through
+local ISLET_INSET = 2             -- the backing in from the art's visible box (under its rim)
 local CORNER_ROOM = ROW + 4       -- kept clear in the top corners (Hereabouts' gear) beside the group
 local FADE = 0.15                 -- seconds for the zoom buttons to fade in (and out)
 local LEAVE = 0.25                -- the cursor gone this long before they fade (map to clock: no flicker)
@@ -44,7 +45,7 @@ local COORD_SIZE = 11             -- the coordinates' font size
 local COORD_H = 12                -- their line, tall (the zoom buttons sit above it)
 local S_LIFT = 4                  -- S (and the lip's bottom) this much higher: clear of the divider
 local EDGE = 0.3                  -- (test 5) the row's border: its corners this much of the count's art
-local CLOCK_PAD = 6               -- the clock's text in from its border's ends
+local CLOCK_PAD = 4               -- the clock's text in from its border's ends
 local RING_INNER = 33 / 42        -- the day / night badge's sun inside its ring (when only the ring is found)
 local TRACK_ART = 1.2             -- the tracking button's art, past the ring's hole (its own edge cut off)
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -256,7 +257,7 @@ local function MakeIslet(f)
   t:SetHeight(ISLET_H)
   t.L, t.M, t.R = t:CreateTexture(nil, "BORDER"), t:CreateTexture(nil, "BORDER"), t:CreateTexture(nil, "BORDER")
   t.fill = t:CreateTexture(nil, "BACKGROUND")
-  t.fill:SetPoint("TOPLEFT", 1, -1); t.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+  t.fill:SetPoint("TOPLEFT", ISLET_INSET, -ISLET_INSET); t.fill:SetPoint("BOTTOMRIGHT", -ISLET_INSET, ISLET_INSET)
   t.fill:SetColorTexture(0.02, 0.02, 0.02, ISLET_FILL)
   t.text = t:CreateFontString(nil, "OVERLAY")
   local path, flags = "Fonts\\FRIZQT__.TTF", ""
@@ -279,7 +280,7 @@ local function PaintIslet(t)
     t.L:Hide(); t.M:Hide(); t.R:Hide(); t.fill:Show()
     return ISLET_H
   end
-  t.fill:Hide()
+  t.fill:Show()                                -- (under the art: its middle lets the map through)
   local H = ISLET_H / art.fill                 -- the whole art, tall (its box ISLET_H)
   local m = (H - ISLET_H) / 2                  -- its see-through margin, each side
   local cw = art.asp * H / 2                   -- an end: half the art
@@ -626,6 +627,8 @@ local function PlaceBottom(f, fe, level)
   if #cal > 0 then slots[#slots + 1] = cal end
   local ac = Compartment()
   if ac then Measure(ac, fe, ROW); slots[#slots + 1] = { ac } end
+  -- (test 6) spaced by what shows: each art's see-through margin left out of its width
+  for _, sl in ipairs(slots) do for _, it in ipairs(sl) do if not it.clock then it.w = it.w * (it.fill or 1) end end end
   if L.foldOn and L.slot then slots[#slots + 1] = { { b = L.slot, slot = true, w = ROW, bezel = "fold" } } end
   for _, z in pairs(L.bezels) do z:Hide() end
   local total = 0
@@ -646,7 +649,7 @@ local function PlaceBottom(f, fe, level)
       if i > 1 then x = x + SUB_GAP * s end
       local w = it.w * s
       Put(f, it, "BOTTOMLEFT", x + w / 2, cy, s, level)
-      if it.bezel then Bezel(f, it.bezel, x + w / 2, cy, w * (it.fill or 1), ROW * s, it.hollow, it.hollow and level + 2 or level - 1) end
+      if it.bezel then Bezel(f, it.bezel, x + w / 2, cy, w, ROW * s, it.hollow, it.hollow and level + 2 or level - 1) end
       it.x, it.wPlaced = x, w
       L.items[#L.items + 1] = it
       x = x + w

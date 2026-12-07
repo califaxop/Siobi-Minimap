@@ -157,7 +157,8 @@ test("the top: tracking, the zone's pill, the moon, one group against the top bo
   assert(t.text._justifyH == "CENTER" and pt(t.text)[1] == "CENTER")
   -- the pill: the add-on count's art, its ends cut from it, its middle stretched
   assert(L.artFrom:find("AddonCompartmentFrame") and L.artFrom:find("test%-addon%-box"), L.artFrom)
-  assert(not t.fill._shown and t.L._tex == 4242 and t.M._tex == 4242 and t.R._tex == 4242, "not a plain box")
+  assert(near(pt(t.fill)[2], 2) and near(pt(t.fill)[3], -2), "under the rim")
+  assert(t.fill._shown and t.L._tex == 4242 and t.M._tex == 4242 and t.R._tex == 4242, "the art over a near-opaque backing")
   local H = 20 / (36 / 44)
   local m = (H - 20) / 2
   assert(near(t.L._w, H / 2) and near(t.L._h, H) and near(pt(t.L)[4], -m) and near(pt(t.L)[5], m), "its round end")
@@ -240,7 +241,7 @@ test("the coordinates: gold, no box, bottom right on the bottom line (S's middle
   assert(pc._level == (f._level or 2) + 3)
 end)
 
-test("the bottom left: the clock, the calendar, the add-on count, 4 apart, 18 tall, on S's line, one border; one font size", function()
+test("the bottom left: the clock, the calendar, the add-on count, 3 apart (their visible boxes), 18 tall, on S's line, one border; one font size", function()
   local sl = L.slots
   assert(#sl == 3 and sl[1][1].b == TimeManagerClockButton and sl[2][1].b == GameTimeFrame and sl[3][1].b == AddonCompartmentFrame, "clock, calendar, count")
   for _, x in ipairs({ TimeManagerClockButton, GameTimeFrame, AddonCompartmentFrame }) do assert(x._strata == "MEDIUM") end
@@ -252,9 +253,10 @@ test("the bottom left: the clock, the calendar, the add-on count, 4 apart, 18 ta
   assert(near(bc.p[1]._w, 0.3 * H) and near(pt(bc.p[1])[4], -(H - 18) / 2) and near(bc.p[1]._coords[2], 0.25 + 0.25 * 0.3), "its corner")
   assert(bk._shown and not bk.p[9]._shown and near(bk._w, 18) and bk._level == (f._level or 2) + 6, "over the calendar, hollow: " .. tostring(bk._shown) .. " " .. tostring(bk._w) .. " " .. tostring(bk._level))
   assert(not L.bezels.fold._shown)
-  assert(near(TimeManagerClockButton._w * K(TimeManagerClockButton), sl[1].w) and sl[1].w > 12 + 1, "the clock's text 6 in from its ends")
+  assert(near(TimeManagerClockButton._w * K(TimeManagerClockButton), sl[1].w) and sl[1].w > 8 + 1, "the clock's text 4 in from its ends")
   assert(near(sl[1].x, 3.5 + 4))
-  assert(near(sl[2].x, sl[1].x + sl[1].w + 4) and near(sl[3].x, sl[2].x + sl[2].w + 4), "4 apart")
+  assert(near(sl[2].x, sl[1].x + sl[1].w + 3) and near(sl[3].x, sl[2].x + sl[2].w + 3), "3 apart")
+  assert(near(sl[2].w, 18) and near(sl[3].w, 18), "the visible boxes, 18 each: " .. sl[2].w .. " " .. sl[3].w)
   local S = L.compass[3]
   assert(S.name == "S" and near(pt(S.text)[5], -(129.5 - 16 + 3)) and near(L.LineY(), 16), "S's middle: " .. L.LineY())
   for _, it in ipairs(L.items) do
@@ -283,14 +285,14 @@ test("the bottom left: the clock, the calendar, the add-on count, 4 apart, 18 ta
   assert(near(GameTimeFrame._scale, s1) and near(TimeManagerClockTicker._font[2], f1))
 end)
 
-test("Hereabouts' fold: a slot after the calendar's, 4 apart, 18 square; given back, the row closes up", function()
+test("Hereabouts' fold: a slot after the calendar's, 3 apart, 18 square; given back, the row closes up", function()
   local slot = SiobiMinimap.SetFoldSlot(true)
   assert(slot == L.slot and slot._shown and #L.slots == 4 and slot.siobiBezel and slot._strata == "MEDIUM")
   local bf = L.bezels.fold
   local k = L.shrink
   assert(bf._shown and bf.p[9]._shown and near(bf._w, 18 * k) and near(pt(bf)[4], L.slots[4].x + 9 * k) and bf._level == (f._level or 2) + 3, "the fold's border, under it")
   local s4 = L.slots[4]
-  assert(near(s4.x, L.slots[3].x + L.slots[3].w + 4 * k) and near(slot._w, 18 * k) and near(slot._h, 18 * k))
+  assert(near(s4.x, L.slots[3].x + L.slots[3].w + 3 * k) and near(slot._w, 18 * k) and near(slot._h, 18 * k))
   local p = pt(slot)
   assert(p[1] == "CENTER" and p[2] == f and p[3] == "BOTTOMLEFT" and near(p[4], s4.x + 9 * k) and near(p[5], 16))
   assert(SiobiMinimap.SetFoldSlot(true) == slot, "asked again: the same")
