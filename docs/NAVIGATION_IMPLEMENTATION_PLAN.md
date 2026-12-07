@@ -1,5 +1,13 @@
 # Siobi Navigation — Implementation Plan (revised after review)
 
+> **Decision 2026-12-07: computed ground routes dropped.** After in-game tests in Durotar (test5,
+> test6), the route line computed from terrain wasn't good enough to follow, and making it good
+> would need routes walked in game. 1.2.0 ships waypoints with direction-only guidance: distance,
+> heading, the status panel and the minimap marker (a diamond in view, a chevron at the edge).
+> The route code, ground data, flight and boat tables and the test tools were removed from the
+> addon (test7). The offline tools and reports stay in `tools/` and `docs/validation/` for the
+> record; milestones 3–4's routing parts and the gate below no longer apply.
+
 Siobi Navigation is a **best-available** navigation system, not a GPS or a terrain engine. The
 database is built by Claude from compatible sources. **Navigation must be useful without any player
 data collection.** Player input is limited to two things:

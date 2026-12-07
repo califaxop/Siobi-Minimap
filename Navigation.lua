@@ -1,17 +1,13 @@
 -- Navigation: the public API (API 5, docs/NAVIGATION_ARCHITECTURE.md §8.1), the status, /smm nav.
--- Milestone 3: ground routes inside validated regions (RouteEngine), APPROXIMATE at best and with
--- every obstacle named; elsewhere DIRECTION_ONLY with why (docs/NAVIGATION_VALIDATION.md §2).
--- Nothing is drawn yet (milestone 4).
+-- Guidance is direction only: distance and heading to the waypoint. Computed ground routes were
+-- tried and dropped (2026-12-07): without walked routes they weren't good enough to follow.
 local _, ns = ...
 local C, W = ns.Coords, ns.Waypoint
 local N = {}
 ns.Nav = N
 
 N.CONF = { VERIFIED = "VERIFIED", APPROXIMATE = "APPROXIMATE", DIRECTION_ONLY = "DIRECTION_ONLY" }
-local NOT_YET = "not yet (flights and boats come in a later milestone)"
-local OFF_ROUTE = 40        -- yd off the route before it's planned again (R10)
-local REPLAN_EVERY = 3      -- s, at most
-local AHEAD = 400           -- yd: warnings shown ahead of you
+local NOT_YET = "not supported: guidance is direction only"
 
 -- callbacks: one function per event and owner
 local callbacks = {}
@@ -37,58 +33,10 @@ function N.UnregisterCallback(event, owner)
   for i = #list, 1, -1 do if list[i].owner == owner or list[i].fn == owner then table.remove(list, i) end end
 end
 
--- route -------------------------------------------------------------------------------------------
 local status
-local route        -- { plan, key (the waypoint), at (time planned), seg (progress), offSince }
-
-local function Now() return GetTime and GetTime() or os.time() end
-
-local function WpKey(wp) return format("%s:%.1f:%.1f", tostring(wp.continent), wp.wx, wp.wy) end
-
--- plans again when the waypoint changed, you left the route, or a direction-only plan is stale
-local function UpdateRoute(wp, cont, px, py)
-  if not (ns.Route and wp and cont and cont == wp.continent) then route = nil return nil end
-  local key, now = WpKey(wp), Now()
-  local again = not route or route.key ~= key
-  local prog
-  if not again then
-    local plan = route.plan
-    if plan.points then
-      prog = ns.Route.Progress(plan, px, py, route.seg)
-      if prog.off > OFF_ROUTE then
-        route.offSince = route.offSince or now
-        if now - route.offSince >= REPLAN_EVERY and now - route.at >= REPLAN_EVERY then again = true end
-      else
-        route.offSince = nil
-        route.seg = prog.seg
-      end
-    elseif now - route.at >= 10 and ns.Route.Dist(px, py, plan.from.x, plan.from.y) > 100 then
-      again = true      -- direction only: try again once you've moved on
-    end
-  end
-  if again then
-    ns.WorldData.Load()
-    local ok, plan = pcall(ns.Route.Plan, cont, px, py, wp.wx, wp.wy)
-    if not ok then
-      ns.Print("route error (please report): " .. tostring(plan))
-      plan = { conf = N.CONF.DIRECTION_ONLY, reason = "NO_PATH", to = { x = wp.wx, y = wp.wy }, from = { x = px, y = py },
-        warnings = { { code = "NO_PATH", text = ns.Ground.TEXT.NO_PATH, severity = "break" } } }
-    end
-    route = { plan = plan, key = key, at = now, seg = 1 }
-    prog = plan.points and ns.Route.Progress(plan, px, py, 1)
-    Fire("ROUTE_CHANGED", W.Copy(plan))
-  end
-  return route.plan, prog
-end
-N.UpdateRoute = UpdateRoute
-
 function N.LastStatus() return status end
-
--- for the renderers (read only, not copied: they run often): the current plan and how far along you are
-function N.CurrentPlan()
-  if not (route and N.IsNavigating()) then return nil end
-  return route.plan, route.seg
-end
+-- kept for callers of earlier test builds: there are no computed routes
+function N.CurrentPlan() return nil end
 
 -- status ------------------------------------------------------------------------------------------
 
@@ -120,12 +68,10 @@ local function Compute()
     navigating = N.IsNavigating() }
   local cont, px, py = C.PlayerWorld()
   if not cont then
-    route = nil
     s.text = "your position isn't available here"
   elseif cont ~= wp.continent then
     s.otherContinent = true
     s.reason = "OTHER_CONTINENT"
-    route = nil
     s.text = format("on another continent (you're in %s, the destination is in %s)", ContinentName(cont), ContinentName(wp.continent))
   else
     s.distance = C.Distance(px, py, wp.wx, wp.wy)
@@ -133,22 +79,7 @@ local function Compute()
     s.compass = C.Compass(s.bearing)
     s.text = format("%d yd, head %s", s.distance + 0.5, s.compass)
   end
-  s.guidance = s.compass and { compass = s.compass, text = "Head " .. s.compass } or nil
-  if s.distance then
-    local plan, prog = UpdateRoute(wp, cont, px, py)
-    if plan then
-      s.conf, s.reason, s.region = plan.conf, plan.reason, plan.region
-      if plan.points then
-        s.routeLeft = prog and prog.left
-        s.offRoute = prog and prog.off > OFF_ROUTE or nil
-        s.guidance = ns.Route.Guidance(plan, px, py, (not s.offRoute) and prog or nil)
-        s.warnings = ns.Route.Ahead(plan, prog, AHEAD)
-        s.startReason, s.endReason = plan.startReason, plan.endReason
-      else
-        s.warnings = plan.warnings
-      end
-    end
-  end
+  s.guidance = s.compass and { compass = s.compass, text = "Head " .. s.compass, x = wp.wx, y = wp.wy } or nil
   return s
 end
 
@@ -160,26 +91,7 @@ function N.StatusLines(s)
   local name = tostring(s.name)
   L[#L + 1] = "Destination: " .. name .. (s.zone and name:sub(1, #s.zone) ~= s.zone and (" (" .. s.zone .. ")") or "")
   L[#L + 1] = "Distance: " .. (s.distance and format("%d yd in a straight line", s.distance + 0.5) or s.text)
-    .. (s.routeLeft and format(", about %d yd along the route", s.routeLeft + 0.5) or "")
-  local T = ns.Ground and ns.Ground.TEXT or {}
-  if s.conf == N.CONF.APPROXIMATE then
-    L[#L + 1] = "Ground route: Approximate (computed from the terrain, not walked)"
-  elseif s.conf == N.CONF.VERIFIED then
-    L[#L + 1] = "Ground route: Verified"
-  elseif s.routeLeft then
-    local parts = {}
-    if s.startReason then parts[#parts + 1] = "direction only at first (" .. (T[s.startReason] or s.startReason) .. ")" end
-    parts[#parts + 1] = "approximate"
-    if s.endReason then parts[#parts + 1] = "direction only at the end (" .. (T[s.endReason] or s.endReason) .. ")" end
-    L[#L + 1] = "Ground route: " .. table.concat(parts, ", then ")
-  else
-    L[#L + 1] = "Ground route: Direction only" .. (s.reason and (" — " .. (T[s.reason] or s.reason)) or "")
-  end
-  if s.guidance then L[#L + 1] = "Next guidance: " .. s.guidance.text .. (s.offRoute and " (off the route)" or "") end
-  local n = 0
-  for _, w in ipairs(s.warnings or {}) do
-    if w.code ~= s.reason and w.code ~= s.startReason and w.code ~= s.endReason and n < 3 then n = n + 1; L[#L + 1] = "Warning: " .. (w.text or w.code) end
-  end
+  if s.guidance then L[#L + 1] = "Heading: " .. s.guidance.compass end
   if s.note then L[#L + 1] = "Note: " .. s.note end
   if not s.navigating then L[#L + 1] = "(guidance stopped: /smm nav start)" end
   return L
@@ -198,7 +110,7 @@ local function Tick()
   if s.distance and s.distance <= radius and wp.armed then
     local name = wp.name
     W.ClearActive()
-    status, route = nil, nil
+    status = nil
     if ns.db.nav.notify.arrive then ns.Print("arrived: " .. tostring(name) .. ".") end
     Watch()
     Fire("ARRIVED", W.Copy(wp))
@@ -250,7 +162,7 @@ end
 local function Activate(wp, opts)
   wp.armed = nil
   W.SetActive(wp)
-  status, route = nil, nil
+  status = nil
   if opts and opts.start == false then ns.charDB.nav.stopped = true else ns.charDB.nav.stopped = nil end
   Fire("WAYPOINT_CHANGED", W.Copy(wp))
   Watch(); Tick()
@@ -298,25 +210,19 @@ end
 function N.ClearWaypoint()
   if not W.GetActive() then return end
   W.ClearActive()
-  status, route = nil, nil
+  status = nil
   Watch()
   Fire("WAYPOINT_CHANGED", nil)
 end
 
 function N.GetActiveWaypoint() return W.Copy(W.GetActive()) end
 function N.GetStatus() return W.Copy(Compute()) end
--- the current plan: { conf, reason?, legs, points = {x1, y1, ...} (world yards), length, warnings, ... }
+-- no computed routes: guidance is direction only (kept in the API for callers)
 function N.GetRoute()
-  if not route then Compute() end
-  if not route then
-    local s = Compute()
-    if not s then return nil, "no waypoint" end
-    if s.otherContinent then return nil, "no route: the destination is " .. s.text .. "; flights and boats aren't routed yet" end
-    return nil, "no route: " .. tostring(s.text)
-  end
-  return W.Copy(route.plan)
+  if not W.GetActive() then return nil, "no waypoint" end
+  return nil, "no routes: guidance is direction only (distance and heading)"
 end
-function N.GetCoverage() return ns.WorldData.Coverage() end
+function N.GetCoverage() return { regions = {}, counts = {}, dropped = 0, flights = "not supported", transports = "not supported" } end
 function N.ConfirmBoarded() return false, NOT_YET end
 function N.ConfirmArrived() return false, NOT_YET end
 function N.MissedTransport() return false, NOT_YET end
@@ -343,7 +249,6 @@ public.CONF = W.Copy(N.CONF)
 -- called by Core once the saved settings are in
 function ns.NavLoaded()
   if not ns.db.nav.enabled then return end
-  ns.Try("world data", ns.WorldData.Load)
   SiobiMinimap.Navigation = public
   ns.On("PLAYER_LOGIN", function() Watch() end)
 end
@@ -354,8 +259,7 @@ local HELP = {
   "/smm nav here [name] (a waypoint where you stand), /smm nav set <x> <y> [name] (on your zone's map, e.g. 42.1 65.3)",
   "/smm nav pin (Blizzard's map pin as the destination), /smm nav clear, /smm nav stop, /smm nav start",
   "/smm nav save [name], /smm nav note <text>, /smm nav list, /smm nav go <name>, /smm nav remove <name>",
-  "/smm nav route (the planned route), /smm nav coverage (where ground routes exist)",
-  "/smm nav map | minimap | panel on | off (what's drawn; Shift+drag moves the panel, /smm nav panel reset)",
+  "/smm nav minimap | panel on | off (the destination marker on the minimap, the status panel; Shift+drag moves the panel, /smm nav panel reset)",
   "/smm nav on | off (after a /reload), /smm nav debug. On the world map: Alt+click sets a waypoint; Alt+click the pin removes it.",
 }
 
@@ -419,40 +323,13 @@ function ns.NavSlash(msg)
     local wp, err = W.Find(rest)
     if not wp then ns.Print(err) return end
     W.RemoveSaved(wp.id); ns.Print("removed: " .. wp.name)
-  elseif cmd == "route" then
-    local plan, err = N.GetRoute()
-    if not plan then ns.Print(err) return end
-    local len = plan.length and format("%d yd along the path (straight line %d yd)", plan.length + 0.5, (plan.straight or 0) + 0.5)
-      or format("no path (straight line %d yd)", (plan.straight or 0) + 0.5)
-    ns.Print(format("route: %s%s, %s, %d points, %d warnings%s", plan.conf,
-      plan.reason and (" (" .. plan.reason .. ")") or "", len, plan.points and #plan.points / 2 or 0,
-      #(plan.warnings or {}), plan.region and (", region " .. plan.region) or ""))
-    for i, w in ipairs(plan.warnings or {}) do
-      if i > 8 then ns.Print("...") break end
-      local where = ""
-      if w.x then
-        -- named on the zone map under the point (the same way waypoints are named)
-        local map = C.PlayerMap()
-        local mx, my = map and C.WorldToMap(plan.cont, w.x, w.y, map)
-        local info = map and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(map)
-        if mx then where = format(" at %s%s", info and info.name and (info.name .. " ") or "", C.Format(mx, my)) end
-      end
-      ns.Print(format("  %s%s", w.text or w.code, where))
-    end
-  elseif cmd == "coverage" then
-    local cov = N.GetCoverage()
-    if #cov.regions == 0 then ns.Print("no ground data: every route is direction only.") end
-    for _, r in ipairs(cov.regions) do
-      local z = {}
-      for _, zz in ipairs(r.zones) do z[#z + 1] = zz.name end
-      ns.Print(format("ground routes (%s, %s): %s — %d nodes, %d paths, from %s", r.id, r.conf:lower(), table.concat(z, ", "),
-        r.nodes, r.edges, r.src))
-    end
-    ns.Print("elsewhere: direction only. Flights and boats: " .. cov.flights .. ".")
-  elseif cmd == "test" then
-    ns.NavTest.Slash(rest)
-  elseif cmd == "map" or cmd == "minimap" or cmd == "panel" then
-    local key = ({ map = "worldMapRoute", minimap = "minimapRoute", panel = "statusPanel" })[cmd]
+  elseif cmd == "scale" then
+    local f = tonumber(rest)
+    if f and f > 0 then ns.db.nav.minimapScale = f end
+    ns.Print("minimap marker scale: " .. tostring(ns.db.nav.minimapScale or 1))
+    if ns.MinimapRenderer then ns.MinimapRenderer.Refresh() end
+  elseif cmd == "minimap" or cmd == "panel" then
+    local key = ({ minimap = "minimapRoute", panel = "statusPanel" })[cmd]
     local word = rest:lower()
     if cmd == "panel" and word == "reset" then
       ns.db.nav.panelPos = nil
@@ -461,9 +338,8 @@ function ns.NavSlash(msg)
       return
     end
     if word == "on" or word == "off" then ns.db.nav[key] = (word == "on") end
-    ns.Print(format("%s: %s", ({ map = "route on the world map", minimap = "route on the minimap", panel = "status panel" })[cmd],
+    ns.Print(format("%s: %s", ({ minimap = "destination on the minimap", panel = "status panel" })[cmd],
       ns.db.nav[key] and "on" or "off"))
-    if ns.MapRenderer then ns.MapRenderer.Refresh() end
     if ns.MinimapRenderer then ns.MinimapRenderer.Refresh() end
     if ns.StatusPanel and ns.StatusPanel.frame then ns.StatusPanel.Update(N.GetStatus()) end
   elseif cmd == "debug" then

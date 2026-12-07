@@ -624,9 +624,7 @@ test("another character: its own active waypoint, the same saved list", function
   N.ClearWaypoint()
 end)
 
-test("guidance: direction only (never a route) outside ground data, distance and heading; arrival within 10 yd clears it", function()
-  local ewd = ns.Ground.regions.EWD
-  ns.Ground.regions.EWD = nil          -- no ground data here
+test("guidance: direction only (never a route), distance and heading; arrival within 10 yd clears it", function()
   MOCK.player = { map = 1429, x = 0.5, y = 0.5 }
   local got = {}
   N.RegisterCallback("STATUS", function(_, s) got.status = s end, "test")
@@ -639,9 +637,8 @@ test("guidance: direction only (never a route) outside ground data, distance and
   local s = got.status
   assert(s and s.conf == "DIRECTION_ONLY" and near(s.distance, 100, 0.01) and s.compass == "southwest", tostring(s and s.compass))
   local lines = table.concat(ns.Nav.StatusLines(), "\n")
-  assert(lines:find("Destination: Stone") and lines:find("100 yd in a straight line") and lines:find("Next guidance: Head southwest")
-    and lines:find("Direction only — Outside the validated region"), lines)
-  assert(not lines:find("[Rr]oute:%s*[Aa]pprox") and not lines:find("[Vv]erified"), "never claims a route")
+  assert(lines:find("Destination: Stone") and lines:find("100 yd in a straight line") and lines:find("Heading: southwest"), lines)
+  assert(not lines:find("[Rr]oute") and not lines:find("[Vv]erified"), "never claims a route")
   N.Stop(); assert(not N.IsNavigating() and MOCK.tick == nil and N.GetActiveWaypoint(), "stop keeps the waypoint")
   N.Start(); assert(MOCK.tick)
   -- another continent: no distance, said so
@@ -649,8 +646,8 @@ test("guidance: direction only (never a route) outside ground data, distance and
   MOCK.tick()
   assert(N.GetStatus().otherContinent and not N.GetStatus().distance)
   local oc = table.concat(ns.Nav.StatusLines(), "\n")
-  assert(oc:find("you're in Kalimdor, the destination is in Eastern Kingdoms") and oc:find("Direction only — On another continent"), oc)
-  local _, why = N.GetRoute(); assert(why:find("flights and boats aren't routed yet"), why)
+  assert(oc:find("you're in Kalimdor, the destination is in Eastern Kingdoms"), oc)
+  local r, why = N.GetRoute(); assert(r == nil and why:find("direction only"), why)
   -- walk to within 10 yd
   local ax, ay = toMap(1429, px - 70.7107 + 5, py + 70.7107)
   MOCK.player = { map = 1429, x = ax, y = ay }
@@ -659,7 +656,6 @@ test("guidance: direction only (never a route) outside ground data, distance and
   assert(got.arrived and got.arrived.name == "Stone" and N.GetActiveWaypoint() == nil and MOCK.tick == nil)
   assert(table.concat(PRINTS, "\n"):find("arrived: Stone"))
   N.UnregisterCallback("STATUS", "test"); N.UnregisterCallback("ARRIVED", "test")
-  ns.Ground.regions.EWD = ewd
 end)
 
 test("SetDestination (for Hereabouts): the nearest point on your continent", function()
@@ -744,9 +740,9 @@ test("/smm nav: set, here, save, list, go, note, remove, clear, stop, start; nam
   PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav list")
   assert(table.concat(PRINTS, "\n"):find("Goldshire Inn %(Elwynn Forest 42.1, 65.3%): Ask for Innkeeper Farley"), table.concat(PRINTS, "\n"))
   PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav")
-  assert(table.concat(PRINTS, "\n"):find("Ground route: "))
-  PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav route"); SlashCmdList.SIOBIMINIMAP("nav coverage")
-  assert(table.concat(PRINTS, "\n"):find("route: APPROXIMATE") and table.concat(PRINTS, "\n"):find("ground routes %(EWD"), table.concat(PRINTS, "\n"))
+  assert(table.concat(PRINTS, "\n"):find("Heading: "))
+  PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav scale 1.1"); assert(ns.db.nav.minimapScale == 1.1)
+  SlashCmdList.SIOBIMINIMAP("nav scale 1")
   SlashCmdList.SIOBIMINIMAP("nav stop"); assert(not N.IsNavigating())
   SlashCmdList.SIOBIMINIMAP("nav start"); assert(N.IsNavigating())
   MOCK.userPin = { uiMapID = 1429, position = V(0.2, 0.3) }
@@ -758,115 +754,7 @@ test("/smm nav: set, here, save, list, go, note, remove, clear, stop, start; nam
   assert(next(ns.errors) == nil, "no errors caught")
 end)
 
--- ground routing (milestone 3) -------------------------------------------------------------------
-local G, RE = ns.Ground, ns.Route
-local ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+/"
-local function run(v, n) local a = function(i) return ALPHA:sub(i + 1, i + 1) end return a(v) .. a(math.floor(n / 64)) .. a(n % 64) end
-local function codes(W) local t = {} for _, w in ipairs(W) do t[#t + 1] = w.code end return table.concat(t, ",") end
-
-test("ground: the grid decodes; every obstacle on a line is named; blocked cells are caught", function()
-  local CL = G.CLASS
-  local mid = run(CL.WALK + 16, 2) .. run(CL.SWIM + 16, 1) .. run(CL.WALK + 16, 1) .. run(CL.BIG + 16, 1)
-    .. run(CL.STEEP + 16, 2) .. run(CL.STEEP + 32, 2) .. run(CL.WALK + 32, 1)
-  local R = { region = "T", cont = 99, cell = 10, x0 = 0, y0 = 0, rows = 3, cols = 10, zones = { 1, 2 },
-    grid = { run(CL.WALK + 16, 10), mid, run(CL.B_STRUCT + 16, 10) }, nodes = {}, edges = {} }
-  G.AddRegion(R)
-  assert(G.Cell(R, 2, 3) == CL.SWIM and select(2, G.Cell(R, 2, 3)) == 1 and select(2, G.Cell(R, 2, 9)) == 2)
-  assert(G.Cell(R, 9, 9) == CL.OUT, "outside the grid")
-  local W, blocked = G.Warnings(R, { -15, -5, -15, -95 })
-  assert(codes(W) == "CROSSING_UNVERIFIED,STRUCTURE_AT_CROSSING,LARGE_STRUCTURE,STEEP,ZONE_TRANSITION_UNVERIFIED" and not blocked, codes(W))
-  local _, b2 = G.Warnings(R, { -5, -5, -25, -5 }); assert(b2, "into the structure row: blocked")
-  -- a point in the structure: snapped to walkable ground nearby, with why
-  local at = G.Locate(99, -25, -45)
-  assert(at.walkable and at.snapped and at.reason == "INSIDE_STRUCTURE" and at.r == 2, tostring(at.reason))
-  assert(G.Locate(99, 500, 500).reason == "OUTSIDE_VALIDATED_REGION")
-  G.regions.T = nil
-end)
-
-local P = {}
-for _, p in ipairs(ns.NavData.places) do P[p.name] = P[p.name] or p end
-for _, p in ipairs(ns.NavData.flightmasters) do P[p.name] = P[p.name] or p end
-local function plan(a, b) return RE.Plan(0, P[a].wx, P[a].wy, P[b].wx, P[b].wy) end
--- a named place's node on the ground data (on walkable ground, unlike some places' own points)
-local function node(name) for _, n in ipairs(ns.NavData.ground.EWD.nodes) do if n.name == name then return n end end end
-
-test("routes (Elwynn, Westfall, Duskwood data): approximate at best, obstacles named, never failing", function()
-  ns.WorldData.Load()
-  local A, B = node("Goldshire"), node("Sentinel Hill")
-  local p = RE.Plan(0, A.x, A.y, B.x, B.y)
-  assert(p.conf == "APPROXIMATE" and p.points and #p.points >= 4, tostring(p.conf) .. " " .. tostring(p.reason))
-  assert(near(p.points[1], A.x) and near(p.points[2], A.y) and near(p.points[#p.points - 1], B.x) and near(p.points[#p.points], B.y))
-  assert(p.length >= p.straight and p.length < 2 * p.straight, p.length .. " vs " .. p.straight)
-  assert(codes(p.warnings):find("ZONE_TRANSITION_UNVERIFIED"), "Elwynn into Westfall: the border is named")
-  -- the grid walks at the ends never cross a blocked cell
-  local _, blocked = G.Warnings(G.regions.EWD, { p.points[1], p.points[2], p.points[3], p.points[4] })
-  assert(not blocked)
-  -- progress and guidance along it
-  local pr = RE.Progress(p, p.points[1], p.points[2])
-  assert(pr.off < 1 and near(pr.left, p.length, 1))
-  local g = RE.Guidance(p, p.points[1], p.points[2], pr)
-  assert(g.text:match("^Head %a+$"))
-  -- a destination in a building: walked to the nearest open ground, then direction only, with why
-  local q = plan("Goldshire", "Northshire Abbey")
-  assert(q.conf == "DIRECTION_ONLY" and q.partial and q.legs[1].conf == "APPROXIMATE" and q.legs[2].reason == "INSIDE_STRUCTURE", tostring(q.legs[2] and q.legs[2].reason))
-  -- outside the region (Stormwind's flight master is in the city, which isn't in this region)
-  local o = plan("Goldshire", "Stormwind, Elwynn")
-  assert(o.conf == "DIRECTION_ONLY" and o.reason == "OUTSIDE_VALIDATED_REGION" and o.compass and not o.points)
-  -- another continent's coordinates, nonsense coordinates: direction only, no error
-  assert(RE.Plan(1, 0, 0, 10, 10).conf == "DIRECTION_ONLY")
-  assert(RE.Plan(0, 1e7, 1e7, -1e7, -1e7).conf == "DIRECTION_ONLY")
-  -- never VERIFIED by itself
-  for _, pair in ipairs({ { "Goldshire", "Darkshire" }, { "Sentinel Hill", "Moonbrook" }, { "Darkshire", "Raven Hill" } }) do
-    local r = plan(pair[1], pair[2])
-    assert(r.conf ~= "VERIFIED" and (r.conf == "APPROXIMATE" or r.reason or r.partial), pair[1] .. " " .. r.conf)
-  end
-  -- the status wording for a walk with a direction-only start
-  local L = table.concat(ns.Nav.StatusLines({ name = "Sentinel Hill", distance = 120, routeLeft = 90, conf = "DIRECTION_ONLY",
-    startReason = "INSIDE_STRUCTURE", guidance = { text = "Head east" },
-    warnings = { { code = "INSIDE_STRUCTURE", text = "x" }, { code = "STEEP", text = "Steep terrain" } } }), "\n")
-  assert(L:find("Ground route: direction only at first %(Inside a structure — entrance unknown%), then approximate")
-    and L:find("Warning: Steep terrain") and not L:find("Warning: x"), L)
-  -- coverage
-  local cov = N.GetCoverage()
-  local byId = {} for _, r in ipairs(cov.regions) do byId[r.id] = r end
-  assert(#cov.regions == 2 and byId.EWD and byId.DMB and cov.dropped == 0 and cov.counts.flights > 0)
-  local zn = {} for _, z in ipairs(byId.EWD.zones) do zn[#zn + 1] = z.name end
-  assert(table.concat(zn, ",") == "Elwynn Forest,Duskwood,Westfall", table.concat(zn, ","))
-  zn = {} for _, z in ipairs(byId.DMB.zones) do zn[#zn + 1] = z.name end
-  table.sort(zn)
-  assert(table.concat(zn, ",") == "Durotar,Mulgore,The Barrens" and byId.DMB.cont == 1, table.concat(zn, ","))
-end)
-
-test("navigation follows a route: planned once, kept while you're on it, planned again when you leave it", function()
-  local t = 1000
-  GetTime = function() return t end
-  MOCK.player = { map = 1429, x = 0.5, y = 0.5 }
-  local n = 0
-  N.RegisterCallback("ROUTE_CHANGED", function() n = n + 1 end, "test")
-  local gx, gy = toMap(1429, P.Goldshire.wx, P.Goldshire.wy)
-  N.SetWaypoint(1429, gx, gy, { name = "Goldshire" })
-  local s = N.GetStatus()
-  assert(n == 1 and s.conf == "APPROXIMATE" and s.routeLeft and s.guidance, tostring(s.conf) .. " " .. tostring(s.reason))
-  local lines = table.concat(ns.Nav.StatusLines(), "\n")
-  assert(lines:find("Ground route: Approximate %(computed from the terrain, not walked%)") and lines:find("along the route")
-    and lines:find("Next guidance: Head %a+"), lines)
-  MOCK.tick(); MOCK.tick(); assert(n == 1, "same place: same route")
-  -- 300 yd to the side: off the route; planned again only after a few seconds
-  local px, py = toWorld(1429, 0.5, 0.5)
-  local ox, oy = toMap(1429, px, py - 300)
-  MOCK.player = { map = 1429, x = ox, y = oy }
-  MOCK.tick(); assert(n == 1 and N.GetStatus().offRoute)
-  t = t + 4; MOCK.tick(); assert(n == 2, "planned again")
-  N.UnregisterCallback("ROUTE_CHANGED", "test")
-  N.ClearWaypoint()
-  GetTime = nil
-  assert(next(ns.errors) == nil, "no errors caught")
-end)
-
--- rendering and the test tools (milestone 4) -------------------------------------------------------
-MOCK.methods.SetStartPoint = function(s, p, f, x, y) s._a = { x, y } end
-MOCK.methods.SetEndPoint = function(s, p, f, x, y) s._b = { x, y } end
-
+-- the minimap marker (milestone 4) --------------------------------------------------------------
 test("minimap transform: the four corners, fixed and rotating", function()
   local C = ns.Coords
   local r = 150
@@ -883,133 +771,39 @@ test("minimap transform: the four corners, fixed and rotating", function()
   end
 end)
 
-test("route drawing: minimap lines inside the square and clear of the arrow (fixed and rotating); map lines on the canvas; pools reused", function()
+test("minimap marker: the destination as a diamond in view, else a chevron at the edge; fixed and rotating; off and cleared", function()
   ns.Square.applied = true
   C_Minimap = { GetViewRadius = function() return 150 end }
   Minimap._w, Minimap._h = 198, 198
   MOCK.player = { map = 1429, x = 0.5, y = 0.5 }
-  local gx, gy = toMap(1429, P.Goldshire.wx, P.Goldshire.wy)
-  N.SetWaypoint(1429, gx, gy, { name = "Goldshire" })
+  local px, py = toWorld(1429, 0.5, 0.5)
   local MR = ns.MinimapRenderer
-  local function check()
-    MR.Draw()
-    assert(MR.drawn > 0, "a route near you is drawn")
-    for _, l in ipairs(MR.lines.used) do
-      for _, pt in ipairs({ l._a, l._b }) do
-        assert(math.abs(pt[1]) <= 99.001 and math.abs(pt[2]) <= 99.001, "inside the square")
-        assert(pt[1] ^ 2 + pt[2] ^ 2 >= 64 - 1e-6, "clear of the player arrow")
-      end
+  local function inside()
+    for _, t in ipairs(MR.marks.used) do
+      local p = t._points and t._points[1]
+      if p then assert(math.abs(p[4]) <= 99.001 and math.abs(p[5]) <= 99.001, "inside the square") end
     end
   end
-  check()
+  -- 60 yd north: in view, one diamond
+  N.SetWaypoint(1429, toMap(1429, px + 60, py))
+  MR.Draw(); assert(MR.drawn == 1 and MR.marks:Count() == 1, "a diamond"); inside()
+  -- 1000 yd east: out of view, a chevron (two arms) at the edge
+  N.SetWaypoint(1429, toMap(1429, px, py - 1000))
+  MR.Draw(); assert(MR.marks:Count() == 2, "a chevron"); inside()
   MOCK.cvars.rotateMinimap = "1"; GetPlayerFacing = function() return 1.0 end
-  check()
-  local total = #MR.lines.used + #MR.lines.free
-  MR.Draw(); MR.Draw()
-  assert(#MR.lines.used + #MR.lines.free == total, "pooled: nothing new made on a redraw")
+  MR.Draw(); assert(MR.marks:Count() == 2); inside()
+  local total = #MR.marks.used + #MR.marks.free
+  MR.Draw(); MR.Draw(); assert(#MR.marks.used + #MR.marks.free == total, "pooled")
   MOCK.cvars.rotateMinimap = "0"; GetPlayerFacing = nil
-  -- the world map
-  local R = ns.MapRenderer
-  WorldMapFrame.mapID, WorldMapFrame.shown = 1429, true
-  R.Draw()
-  assert(R.drawn > 0 and R.lines:Count() == R.drawn)
-  for _, l in ipairs(R.lines.used) do
-    for _, pt in ipairs({ l._a, l._b }) do assert(pt[1] >= -1e-6 and pt[1] <= 1000 + 1e-6 and pt[2] <= 1e-6 and pt[2] >= -700 - 1e-6) end
-  end
-  local mtotal = #R.lines.used + #R.lines.free
-  R.Draw(); assert(#R.lines.used + #R.lines.free == mtotal)
-  -- switched off: nothing drawn
-  ns.db.nav.minimapRoute, ns.db.nav.worldMapRoute = false, false
-  MR.Draw(); R.Draw()
-  assert(MR.lines:Count() == 0 and R.lines:Count() == 0)
-  ns.db.nav.minimapRoute, ns.db.nav.worldMapRoute = true, true
-  -- direction only: never a line, on either map; a chevron or diamond and dots instead
-  local ewd = ns.Ground.regions.EWD
-  ns.Ground.regions.EWD = nil
-  N.SetWaypoint(1429, gx, gy, { name = "Goldshire" })
-  assert(N.GetRoute().conf == "DIRECTION_ONLY")
-  MR.Draw(); R.Draw()
-  assert(MR.lines:Count() == 0 and MR.marks:Count() > 0, "minimap: no line, a marker")
-  assert(R.lines:Count() == 0 and R.dots:Count() > 0, "world map: no line, dots")
-  ns.Ground.regions.EWD = ewd
-  N.ClearWaypoint()
-  MR.Draw(); R.Draw()
-  assert(MR.lines:Count() == 0 and MR.marks:Count() == 0 and R.lines:Count() == 0 and R.dots:Count() == 0, "cleared with the waypoint")
+  ns.db.nav.minimapRoute = false; MR.Draw(); assert(MR.marks:Count() == 0, "off"); ns.db.nav.minimapRoute = true
+  N.ClearWaypoint(); MR.Draw(); assert(MR.marks:Count() == 0, "cleared with the waypoint")
 end)
 
-test("status panel: the destination, the class and heading, the first warning ahead", function()
-  local L = ns.StatusPanel.Lines({ name = "Westfall", distance = 1240, conf = "APPROXIMATE", guidance = { text = "Head southwest" },
-    warnings = { { code = "CROSSING_UNVERIFIED", text = "Crossing not verified (water)" } } })
-  assert(L[1] == "Westfall · 1240 yd" and L[2] == "Approximate route · Head southwest" and L[3] == "! Crossing not verified (water)", table.concat(L, "|"))
-  L = ns.StatusPanel.Lines({ name = "X", distance = 50, conf = "DIRECTION_ONLY", reason = "OUTSIDE_VALIDATED_REGION", guidance = { text = "Head north" } })
-  assert(L[2] == "Direction only · Head north" and L[3] == "! Outside the validated region — no ground data", table.concat(L, "|"))
-end)
-
-test("roads: routes follow the painted roads (Razor Hill to Sen'jin Village)", function()
-  ns.WorldData.Load()
-  local R = G.regions.DMB
-  local function nd(name) for _, n in ipairs(ns.NavData.ground.DMB.nodes) do if n.name == name then return n end end end
-  local A, B = nd("Razor Hill"), nd("Sen'jin Village")
-  local p = RE.Plan(1, A.x, A.y, B.x, B.y)
-  assert(p.points and p.length and p.length < 1.4 * p.straight, tostring(p.length) .. " vs " .. tostring(p.straight))
-  local onRoad, total = 0, 0
-  for i = 1, #p.points - 3, 2 do
-    local ax, ay, bx, by = p.points[i], p.points[i + 1], p.points[i + 2], p.points[i + 3]
-    local L = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
-    for k = 0, math.floor(L / 4) do
-      local t = L > 0 and (k * 4 / L) or 0
-      local r, c = G.CellOf(R, ax + (bx - ax) * t, ay + (by - ay) * t)
-      local cls = G.Cell(R, r, c)
-      total = total + 1
-      if cls == G.CLASS.ROAD or cls == G.CLASS.ROAD_STEEP then onRoad = onRoad + 1 end
-    end
-  end
-  assert(onRoad / total >= 0.5, format("%.2f of the route on road", onRoad / total))
-end)
-
-test("/smm nav test: test builds only; go guides to the start, logs the walk, notes, result, report", function()
-  local T = ns.NavTest
-  T.Add()
-  PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav test list")
-  assert(table.concat(PRINTS, "\n"):find("test builds only"))
-  T.force = true
-  PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav test list")
-  assert(#PRINTS == 30 and table.concat(PRINTS, "\n"):find("DMB%-07%* Razor Hill → Far Watch Post → The Crossroads"), table.concat(PRINTS, "\n"))
-  assert(table.concat(PRINTS, "\n"):find("DMB%-14 .- set the end yourself"))
-  -- starts away from Razor Hill: guided there first
-  MOCK.player = { map = 1411, x = 0.3, y = 0.3 }
-  local run = T.Go("07")
-  assert(run and not run.started and N.GetActiveWaypoint().name == "DMB-07: Razor Hill")
-  T.Step(); assert(not run.started)
-  -- at Razor Hill: the log starts and the next stop is set
-  local r = T.Find("DMB-07")
-  local sx, sy = toMap(1411, r.stops[1].x, r.stops[1].y)
-  MOCK.player = { map = 1411, x = sx, y = sy }
-  T.Step()
-  assert(run.started and N.GetActiveWaypoint().name == "DMB-07: Far Watch Post" and run.stop == 2)
-  assert(#run.plans >= 1 and run.plans[1].stop == 2 and run.plans[1].conf, "the plan shown is logged")
-  -- walk 100 yd west, then note a spot
-  local wx, wy = r.stops[1].x, r.stops[1].y
-  for k = 1, 5 do
-    local mx, my = toMap(1411, wx, wy + 20 * k)
-    MOCK.player = { map = 1411, x = mx, y = my }
-    T.Step()
-  end
-  assert(near(run.walked, 80, 0.5) and #run.track == 10, run.walked .. " " .. #run.track)
-  PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav test here no bridge here")
-  assert(#run.notes == 1 and run.notes[1].text == "no bridge here")
-  assert(T.Result("sideways") == nil, "outcomes are checked")
-  SlashCmdList.SIOBIMINIMAP("nav test result gaveup testing the tools")
-  assert(run.result == "gaveup" and run.resultNote == "testing the tools" and T.active == nil)
-  assert(SiobiMinimapDB.nav.validation["DMB-07"].runs[1] == run, "kept in the saved variables")
-  PRINTS = {}; SlashCmdList.SIOBIMINIMAP("nav test report")
-  assert(table.concat(PRINTS, "\n"):find("DMB%-07: %u+.- — gaveup; walked 80 yd"), table.concat(PRINTS, "\n"))
-  -- the in-game-only route needs your own end point
-  N.ClearWaypoint()
-  local _, err = T.Go("14"); assert(err and err:find("set a waypoint there first"))
-  T.force = nil
-  N.ClearWaypoint()
-  assert(next(ns.errors) == nil, "no errors caught")
+test("status panel: the destination and distance, then the heading (or why there's none)", function()
+  local L = ns.StatusPanel.Lines({ name = "Westfall 42.1, 65.3", distance = 1240, guidance = { text = "Head southwest" } })
+  assert(L[1] == "Westfall 42.1, 65.3 · 1240 yd" and L[2] == "Head southwest" and not L[3], table.concat(L, "|"))
+  L = ns.StatusPanel.Lines({ name = "X", text = "on another continent (you're in Kalimdor, the destination is in Eastern Kingdoms)" })
+  assert(L[1] == "X" and L[2]:find("^On another continent"), table.concat(L, "|"))
 end)
 
 io.write(string.format("\n%d passed, %d failed\n", passed, failed))

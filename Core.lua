@@ -13,11 +13,11 @@ ns.PAD = 4              -- the header's buttons, the sun and the zoom buttons: t
 ns.DEFAULTS = { enabled = true, buttonsInMenu = true }
 -- navigation's settings (docs/NAVIGATION_DATA_SCHEMA.md §8): filled in key by key, never replacing yours
 ns.NAV_DEFAULTS = {
-  enabled = true, worldMapRoute = true, minimapRoute = true, statusPanel = true,
-  showApproximate = true, showBearing = true, mirrorNative = false, tomtom = false,
+  enabled = true, minimapRoute = true, statusPanel = true,
+  showBearing = true, mirrorNative = false, tomtom = false,
   clickModifier = "ALT", boardPrompt = true, arriveRadius = 10,
   notify = { arrive = true, step = true, sound = false },
-  saved = {}, nextID = 1, learned = {}, verified = {}, recorded = {}, validation = {}, minimapScale = 1,
+  saved = {}, nextID = 1, minimapScale = 1,
 }
 ns.CHAR_NAV_DEFAULTS = { taxiSeen = {} }
 

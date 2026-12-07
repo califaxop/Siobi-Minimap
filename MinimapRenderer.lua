@@ -1,14 +1,11 @@
--- The route on the minimap (ARCHITECTURE §7): one frame, child of Blizzard's Minimap, clipped to
--- it, mouse off. It draws the route near you (lines), the next point to head for (a dot), the
--- destination (a diamond) and, when the destination is out of view or the plan is direction only,
--- a chevron at the edge pointing to it. It follows the minimap's rotation setting and zoom.
--- The first few units around the centre stay clear for the player arrow.
+-- The destination on the minimap (ARCHITECTURE §7): one frame, child of Blizzard's Minimap, clipped
+-- to it, mouse off. It draws the destination (a diamond) when it's in view and otherwise a chevron
+-- at the edge pointing to it. It follows the minimap's rotation setting and zoom.
 local _, ns = ...
 local C, D = ns.Coords, ns.RouteDraw
 local MR = { drawn = 0 }
 ns.MinimapRenderer = MR
 
-local CLEAR = 8           -- units around the centre left undrawn (the player arrow)
 local EDGE = 7            -- units in from the edge for the chevron
 local FAST, SLOW = 0.05, 0.25
 
@@ -26,7 +23,6 @@ function MR.Ensure()
   if f.EnableMouse then f:EnableMouse(false) end
   if f.SetFrameLevel then f:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 1) end
   MR.frame = f
-  MR.lines = D.Pool(f, "line", "ARTWORK")
   MR.marks = D.Pool(f, "texture", "OVERLAY")
   f:SetScript("OnUpdate", function(_, el) MR.OnUpdate(el) end)
   return true
@@ -72,62 +68,22 @@ end
 
 function MR.Draw()
   if not MR.Ensure() then return end
-  MR.lines:ReleaseAll(); MR.marks:ReleaseAll()
+  MR.marks:ReleaseAll()
   MR.drawn = 0
   if not Enabled() then return end
-  local plan, seg = ns.Nav.CurrentPlan()
+  local wp = ns.Nav.IsNavigating() and ns.Waypoint.GetActive()
   local cont, px, py, src = C.PlayerWorld()
   local scale, half = MR.Scale()
-  if not (plan and cont == plan.cont and scale and src == "unit") then return end
+  if not (wp and cont == wp.continent and scale and src == "unit") then return end
   local facing = Rotating() and GetPlayerFacing and GetPlayerFacing() or nil
-  local function P(x, y) return C.ToMinimap(px, py, x, y, facing, scale) end
-  local parts = D.Parts(plan)
-  local reach = half * 2 / scale            -- yards: draw points within two half-widths
-  -- the walk near you, from just behind where you are
-  if parts.walk and (ns.db.nav.showApproximate or parts.walkConf == "VERIFIED") then
-    local style = D.STYLE[parts.walkConf] or D.STYLE.APPROXIMATE
-    local pts = parts.walk
-    local first = math.max(1, (seg or 1) - 1)
-    for i = 2 * first - 1, #pts - 3, 2 do
-      local ax, ay, bx, by = pts[i], pts[i + 1], pts[i + 2], pts[i + 3]
-      -- skip segments wholly far away (both ends beyond reach on the same side is enough of a test)
-      local near = math.min(math.abs(ax - px), math.abs(bx - px)) < reach + 50 or math.min(math.abs(ay - py), math.abs(by - py)) < reach + 50
-      if near then
-        local x0, y0 = P(ax, ay)
-        local x1, y1 = P(bx, by)
-        local cx0, cy0, cx1, cy1 = D.Clip(x0, y0, x1, y1, -half, -half, half, half)
-        if cx0 then
-          for _, piece in ipairs(D.OutsideCircle(cx0, cy0, cx1, cy1, CLEAR)) do
-            local l = MR.lines:Acquire()
-            l:SetStartPoint("CENTER", MR.frame, piece[1], piece[2])
-            l:SetEndPoint("CENTER", MR.frame, piece[3], piece[4])
-            l:SetThickness(style.width)
-            D.Color(l, style)
-            MR.drawn = MR.drawn + 1
-          end
-        end
-      end
-    end
-  end
-  -- the next point to head for
-  local st = ns.Nav.LastStatus and ns.Nav.LastStatus()
-  local g = st and st.guidance
-  if g and g.x and parts.walk then
-    local x, y = P(g.x, g.y)
-    if math.abs(x) < half - 3 and math.abs(y) < half - 3 and (x * x + y * y) > CLEAR * CLEAR then
-      Mark(x, y, { 4, 4 }, D.STYLE.APPROXIMATE, 0, 3, 1.8)
-    end
-  end
-  -- the destination, or a chevron at the edge toward it
-  local tx, ty = P(plan.to.x, plan.to.y)
-  local inView = math.abs(tx) <= half - EDGE and math.abs(ty) <= half - EDGE
-  local direct = not parts.walk
-  if inView then
-    Mark(tx, ty, { 9, 9 }, direct and D.STYLE.DIRECTION or D.STYLE.VERIFIED, math.pi / 4, 3, direct and 1 or 1.25)
+  local tx, ty = C.ToMinimap(px, py, wp.wx, wp.wy, facing, scale)
+  if math.abs(tx) <= half - EDGE and math.abs(ty) <= half - EDGE then
+    Mark(tx, ty, { 9, 9 }, D.STYLE.VERIFIED, math.pi / 4, 3, 1.25)
   else
     local ex, ey = EdgePoint(tx, ty, half)
-    Chevron(ex, ey, math.atan2(ty, tx), direct and D.STYLE.DIRECTION or D.STYLE.VERIFIED)
+    Chevron(ex, ey, math.atan2(ty, tx), D.STYLE.VERIFIED)
   end
+  MR.drawn = 1
 end
 
 -- quick while you move or turn, slow while you stand; once a second when there's nothing to draw
@@ -135,7 +91,7 @@ local acc, last = 0, nil
 function MR.OnUpdate(el)
   acc = acc + el
   if acc < FAST then return end
-  if not (Enabled() and ns.Nav.CurrentPlan()) then
+  if not (Enabled() and ns.Nav.IsNavigating()) then
     if acc < 1 then return end
     acc = 0
     if MR.drawn > 0 or MR.marks:Count() > 0 then ns.Try("minimap route", MR.Draw) end
@@ -160,7 +116,7 @@ function MR.Add()
   MR.added = true
   MR.Ensure()
   local nav = SiobiMinimap.Navigation
-  for _, e in ipairs({ "ROUTE_CHANGED", "WAYPOINT_CHANGED", "STOPPED" }) do
+  for _, e in ipairs({ "WAYPOINT_CHANGED", "STOPPED" }) do
     nav.RegisterCallback(e, function() MR.Refresh() end, "SiobiMinimapMinimapRoute")
   end
   ns.On("MINIMAP_UPDATE_ZOOM", function() MR.Refresh() end)

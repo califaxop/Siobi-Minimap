@@ -11,6 +11,10 @@ Blizzard's add-on button by default).
 With Hereabouts installed, its list attaches under the minimap as one frame (Hereabouts: Settings,
 Tracker, "Attach under Siobi Minimap"), with a Hereabouts button that folds the list into a slim bar.
 
+Waypoints: Alt+click the world map to set one. The minimap marks it (a diamond, or an arrow at the
+edge when it's out of view), and a small panel under the minimap shows the distance and which way
+to head. Alt+click the pin to remove it.
+
 ## Recent changes
 - **1.1.0:** With Hereabouts attached below, its bar names the zone, so the minimap's header drops the zone's name: the tracking button, clock, calendar and add-on button stay, the plate shrinks to a small box round the clock, and the day / night badge is a little larger. The add-on button is now the same size as the tracking button, and the header's buttons are evenly spaced. The header's plate no longer springs back to full width when you hover it.
 - **1.0.3:** The group finder's eye (shown while you're queued or your group is listed) now sits in the minimap's bottom left corner instead of inside the map. Moved in Edit Mode, it stays where you put it.
@@ -20,6 +24,7 @@ Tracker, "Attach under Siobi Minimap"), with a Hereabouts button that folds the 
 
 ## Commands
 
+- `/smm nav`: where you're going; `/smm nav help` for waypoint commands (here, set, save, list, go, clear)
 - `/smm probe`: what your client does with a square map (for testing)
 - `/smm buttons menu` / `/smm buttons map`: addons' minimap buttons in Blizzard's add-on button (the default) or on the map (after a /reload)
 - `/smm on` / `/smm off`: turn it on or off (after a /reload)

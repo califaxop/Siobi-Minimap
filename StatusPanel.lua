@@ -1,33 +1,20 @@
--- The navigation status panel (VALIDATION §2): under the minimap while navigating,
---   Westfall · 1240 yd
---   Approximate · Head southwest
---   ! Crossing not verified (water)
+-- The navigation status panel: under the minimap while navigating,
+--   Westfall 42.1, 65.3 · 1240 yd
+--   Head southwest
 -- drawn like the coordinates box (the tooltip border tinted bronze over a dark background).
 -- Shift+drag moves it; /smm nav panel reset puts it back. Off with /smm nav panel off.
 local _, ns = ...
 local SP = {}
 ns.StatusPanel = SP
 local BRONZE = { 0.86, 0.66, 0.36 }
-local LINES, WIDTH = 3, 220
-
-local CLASS = { VERIFIED = "Verified route", APPROXIMATE = "Approximate route", DIRECTION_ONLY = "Direction only" }
+local LINES, WIDTH = 2, 220
 
 -- the panel's text from a status (pure: tested offline)
 function SP.Lines(s)
   if not s then return {} end
-  local T = ns.Ground and ns.Ground.TEXT or {}
   local L = {}
-  local dist = s.routeLeft and format("%d yd", s.routeLeft + 0.5) or (s.distance and format("%d yd", s.distance + 0.5)) or s.text
-  L[1] = tostring(s.name) .. (dist and (" · " .. dist) or "")
-  local class = CLASS[s.conf] or tostring(s.conf)
-  if s.conf == "DIRECTION_ONLY" and s.routeLeft then class = "Approximate route, partly direction only" end
-  L[2] = class .. (s.guidance and (" · " .. s.guidance.text) or "") .. (s.offRoute and " (off the route)" or "")
-  local w
-  for _, x in ipairs(s.warnings or {}) do
-    if x.code ~= "OTHER_CONTINENT" then w = x break end
-  end
-  if not w and s.reason then w = { text = T[s.reason] or s.reason } end
-  if w then L[3] = "! " .. (w.text or w.code) end
+  L[1] = tostring(s.name) .. (s.distance and format(" · %d yd", s.distance + 0.5) or "")
+  L[2] = s.guidance and s.guidance.text or (s.text and (s.text:sub(1, 1):upper() .. s.text:sub(2))) or nil
   return L
 end
 
@@ -51,7 +38,6 @@ function SP.Ensure()
     f.text[i] = t
   end
   if f.text[1].SetTextColor then f.text[1]:SetTextColor(BRONZE[1], BRONZE[2], BRONZE[3]) end
-  if f.text[3].SetTextColor then f.text[3]:SetTextColor(1, 0.82, 0.2) end
   f:SetMovable(true)
   f:EnableMouse(true)
   f:RegisterForDrag("LeftButton")
@@ -109,7 +95,6 @@ function SP.Add()
   SP.added = true
   local nav = SiobiMinimap.Navigation
   nav.RegisterCallback("STATUS", function(_, s) ns.Try("status panel", SP.Update, s) end, "SiobiMinimapPanel")
-  nav.RegisterCallback("ROUTE_CHANGED", function() ns.Try("status panel", SP.Update, nav.GetStatus()) end, "SiobiMinimapPanel")
   for _, e in ipairs({ "WAYPOINT_CHANGED", "STOPPED", "ARRIVED" }) do
     nav.RegisterCallback(e, function() ns.Try("status panel", SP.Update, nav.GetStatus()) end, "SiobiMinimapPanel")
   end
