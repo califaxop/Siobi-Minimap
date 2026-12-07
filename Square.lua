@@ -151,6 +151,7 @@ function Q.SetZoneShown(on)
   on = on ~= false
   if on == Q.zoneShown then return end
   Q.zoneShown = on
+  if Q.frameLook then return end   -- (1.2.0: the frame look names the zone on its nameplate row)
   if Q.applied then Q.PlaceHeader(); PlaceDiel() end
 end
 
@@ -313,7 +314,8 @@ function Q.FitCluster()
   local s = container:GetScale()
   if not s or s <= 0 then s = 1 end
   local side = Outer() * s
-  c:SetSize(side, side)
+  local extra = (Q.frameLook and ns.Look and ns.Look.Extra() or 0) * s   -- (1.2.0: our own nameplate row)
+  c:SetSize(side, side + extra)
   fitting = false
 end
 
@@ -381,7 +383,7 @@ local function PlaceZoom()
       if key ~= "ZoomHitArea" then b:SetFrameLevel(level) end
     end
   end
-  ShowZoom()
+  if not Q.frameLook then ShowZoom() end   -- (1.2.0, the frame look: shown while the cursor is over the map)
   Q.zoom = true
 end
 
@@ -466,12 +468,11 @@ function Q.Apply()
   local container = MinimapCluster and MinimapCluster.MinimapContainer
   if container then container:SetSize(outer, outer); PlaceContainer(container) end
   if MinimapBackdrop then MinimapBackdrop:SetSize(outer, outer) end
-  Q.PlaceHeader()
+  if Q.frameLook then ns.Try("look", ns.Look.Apply) else Q.PlaceHeader() end
   Q.FitCluster()
   HideRound()
   HideBlobRings(m)
-  PlaceDiel()
-  PlaceCoords()
+  if not Q.frameLook then PlaceDiel(); PlaceCoords() end   -- (the frame look: Look.lua)
   PlaceZoom()
   ns.Try("queue", PlaceQueue)
   SquareHybrid()
@@ -497,10 +498,16 @@ end
 function Q.Start()
   local m = _G.Minimap
   if not (m and MinimapCluster) then ns.Print("this client has no minimap frame to make square.") return end
+  Q.frameLook = ns.db.look ~= "header"   -- (1.2.0; a change waits for a /reload)
+  Q.started = true
   ns.Border.Create(m)
+  if Q.frameLook then ns.Look.Start(m) end
   GetMinimapShape = Shape
   if MinimapCluster.Layout then
-    hooksecurefunc(MinimapCluster, "Layout", function() ns.Try("cluster", Q.FitCluster) end)
+    hooksecurefunc(MinimapCluster, "Layout", function()
+      ns.Try("cluster", Q.FitCluster)
+      if Q.frameLook and Q.applied then ns.Try("look", ns.Look.PlaceChrome) end
+    end)
   end
   if MinimapCluster.UpdateMinimapConfig then
     hooksecurefunc(MinimapCluster, "UpdateMinimapConfig", function() ns.Try("square", Q.Apply) end)
@@ -519,11 +526,12 @@ function Q.Start()
     hooksecurefunc(qb, "UpdateDefaultAnchor", function() ns.Try("queue", PlaceQueue) end)
   end
   local z = MinimapCluster.ZoneTextButton
-  if z and type(z.OnButtonStateChanged) == "function" then
+  if z and type(z.OnButtonStateChanged) == "function" and not Q.frameLook then
     hooksecurefunc(z, "OnButtonStateChanged", function() ns.Try("header", Q.SizePlate) end)
   end
   m:HookScript("OnMouseUp", function(self) ns.Try("ping", CornerPing, self) end)
-  if m.OnLeave then hooksecurefunc(m, "OnLeave", function() ns.Try("zoom", ShowZoom) end) end
+  -- (1.2.0) the frame look shows them only while the cursor is over the map (Look.lua)
+  if m.OnLeave and not Q.frameLook then hooksecurefunc(m, "OnLeave", function() ns.Try("zoom", ShowZoom) end) end
   Q.Apply()
   ns.Try("buttons", Q.RefreshButtons)
   ns.Try("buttons", Q.HouseButtons)
@@ -543,7 +551,9 @@ end)
 ns.On("ADDON_LOADED", function(name)
   if name == "Blizzard_HybridMinimap" and Q.applied then SquareHybrid() end
   -- the clock (Blizzard_TimeManager, loaded on demand) sets its own level when it loads
-  if name == "Blizzard_TimeManager" and Q.applied then Q.PlaceHeader() end
+  if name == "Blizzard_TimeManager" and Q.applied then
+    if Q.frameLook then ns.Try("look", ns.Look.Apply) else Q.PlaceHeader() end
+  end
 end)
 local firstWorld = true
 ns.On("PLAYER_ENTERING_WORLD", function()

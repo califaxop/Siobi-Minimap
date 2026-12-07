@@ -12,6 +12,7 @@ With Hereabouts installed, its list attaches under the minimap as one frame (Her
 Tracker, "Attach under Siobi Minimap"), with a Hereabouts button that folds the list into a slim bar.
 
 ## Recent changes
+- **1.2.0:** A new look, the player frame's: the map is the frame's well, a metal divider under it, and under that a nameplate row with the zone and your coordinates (Hereabouts' bar is that row when its list is attached). N, E, S and W mark the edges (they turn with the map when it rotates). The clock, calendar, add-on button and day / night badge sit dim in the top corners and light up, with the zoom buttons, when you move the cursor over the map; the mouse wheel zooms. `/smm look header` brings back 1.1.0's header.
 - **1.1.0:** With Hereabouts attached below, its bar names the zone, so the minimap's header drops the zone's name: the tracking button, clock, calendar and add-on button stay, the plate shrinks to a small box round the clock, and the day / night badge is a little larger. The add-on button is now the same size as the tracking button, and the header's buttons are evenly spaced. The header's plate no longer springs back to full width when you hover it.
 - **1.0.3:** The group finder's eye (shown while you're queued or your group is listed) now sits in the minimap's bottom left corner instead of inside the map. Moved in Edit Mode, it stays where you put it.
 - **1.0.2:** Fixed a faint circle showing round you inside quest areas on the minimap (the ring the game draws where a quest area meets the edge of a round minimap). The quest areas' own outline and fill still show.
@@ -22,6 +23,7 @@ Tracker, "Attach under Siobi Minimap"), with a Hereabouts button that folds the 
 
 - `/smm probe`: what your client does with a square map (for testing)
 - `/smm buttons menu` / `/smm buttons map`: addons' minimap buttons in Blizzard's add-on button (the default) or on the map (after a /reload)
+- `/smm look frame` / `/smm look header`: the player frame's look (the default) or 1.1.0's header (after a /reload)
 - `/smm on` / `/smm off`: turn it on or off (after a /reload)
 - `/smm errors`: anything Siobi Minimap caught going wrong
 

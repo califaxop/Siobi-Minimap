@@ -34,6 +34,14 @@ function ns.Probe(arg)
   add(format("Siobi Minimap %s, build %s", tostring(C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ns.name, "Version")),
     tostring(select(2, GetBuildInfo()))))
   add("on: " .. tostring(ns.db and ns.db.enabled) .. ", square applied: " .. tostring(ns.Square.applied))
+  local LK = ns.Look
+  if LK and LK.on then   -- (1.2.0)
+    add(format("look: frame; nameplate %s; corner row %.1f wide (N kept clear from %.1f), scale %.2f; compass %s%s; wheel zoom %s; hover %.2f",
+      LK.plate and "Hereabouts' bar" or "our own row", LK.rowEnd or 0, ns.OUTER / 2 - 14, LK.shrink or 1,
+      LK.compassShown and "shown" or "hidden", LK.rotating and " (turning with the map)" or "", tostring(LK.wheel or false), LK.k or 0))
+  else
+    add("look: header (1.1.0's)")
+  end
   add("group finder's eye: " .. tostring(ns.Square.queue))
   add("quest area rings at the round edge hidden: " .. tostring(ns.Square.blobRings or 0) .. " of 3 kinds (quest, task, archaeology)")
   add("border: " .. (ns.Border.kind == "unitframe" and "the player frame's (UI-HUD-UnitFrame-Player-PortraitOn)" or "the addon's drawn one (the player frame's art wasn't found)")

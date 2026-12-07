@@ -10,7 +10,16 @@ ns.OUTER = 265          -- the frame across (MAP + 2 * INSET): Hereabouts' defau
 ns.LINE = 4.5          -- the border, across (Media/Border.tga: Hereabouts' bronze border)
 ns.PAD = 4              -- the header's buttons, the sun and the zoom buttons: this far clear of the border
 
-ns.DEFAULTS = { enabled = true, buttonsInMenu = true }
+-- look (1.2.0): "frame" (the default): the map as the player frame's well, the zone and coordinates on
+-- a nameplate row under it, compass letters in the lip, the corner buttons dim until hovered (Look.lua);
+-- "header": 1.1.0's header across the top, the clock's plate and the coordinates' box
+ns.DEFAULTS = { enabled = true, buttonsInMenu = true, look = "frame" }
+
+-- the look this session runs (chosen at login: a change waits for a /reload)
+function ns.LookName()
+  if ns.Square and ns.Square.started then return ns.Square.frameLook and "frame" or "header" end
+  return (ns.db and ns.db.look == "header") and "header" or "frame"
+end
 
 function ns.Print(msg) print("|cff66bbffSiobi Minimap:|r " .. tostring(msg)) end
 
@@ -55,11 +64,14 @@ SlashCmdList.SIOBIMINIMAP = function(msg)
   elseif cmd == "buttons" and (arg == "menu" or arg == "map") then
     ns.db.buttonsInMenu = (arg == "menu")
     ns.Print("addons' minimap buttons: " .. (ns.db.buttonsInMenu and "in the add-on button" or "on the map") .. " after a /reload.")
+  elseif cmd == "look" and (arg == "frame" or arg == "header") then
+    ns.db.look = arg
+    ns.Print("look: " .. arg .. " after a /reload.")
   elseif cmd == "errors" then
     local any = false
     for where, e in pairs(ns.errors) do any = true; ns.Print(format("%s (x%d): %s", where, e.n, e.msg)) end
     if not any then ns.Print("no errors caught this session.") end
   else
-    ns.Print("/smm probe (what this client does with a square map), /smm buttons menu | map, /smm on | off, /smm errors")
+    ns.Print("/smm probe (what this client does with a square map), /smm buttons menu | map, /smm look frame | header, /smm on | off, /smm errors")
   end
 end

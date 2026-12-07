@@ -111,6 +111,7 @@ function B.Create(minimap)
   f:SetPoint("TOPLEFT", minimap, "TOPLEFT", -ns.INSET, ns.INSET)
   f:SetPoint("BOTTOMRIGHT", minimap, "BOTTOMRIGHT", ns.INSET, -ns.INSET)
   B.border, B.ok, B.joined = border, true, false
+  B.made[border] = true
   -- the dark background, on a frame just under the map, never over it
   local bg = CreateFrame("Frame", "SiobiMinimapBackground", minimap:GetParent())
   bg:SetFrameLevel(math.max(0, minimap:GetFrameLevel() - 1))
@@ -133,12 +134,23 @@ function B.SetJoinedBelow(on)
   B.border:Layout(false, on)
   if B.bg then B.bg:SetShown(not on) end
   B.joined = on
+  -- (1.2.0, the frame look) our own nameplate row needs room below the map while nothing names the zone
+  if ns.Look and ns.Look.on then ns.Try("look", ns.Look.OnJoined) end
+end
+
+-- (1.2.0) every border made like ours (ours, and Hereabouts' joined below): the frame look tints
+-- them together on hover, so the housing stays one colour
+B.made = setmetatable({}, { __mode = "k" })
+function B.Tint(r, g, b)
+  for o in pairs(B.made) do
+    for _, t in pairs(o.pieces or {}) do t:SetVertexColor(r, g, b) end
+  end
 end
 
 -- For our other addons (Hereabouts attaches its list below the minimap): the frame, the border's
 -- size, a border like ours for their own frames, the joined-below switch, and the zone switch.
 SiobiMinimap = {
-  API = 4,
+  API = 5,
   GetFrame = function() return B.frame end,
   -- (API 4) false: another addon names the zone (Hereabouts' bar, attached below): the header keeps
   -- tracking, the clock, the calendar and the add-on button, without the zone's text
@@ -152,9 +164,20 @@ SiobiMinimap = {
   -- a border like ours on another addon's frame (its edges on the frame's): :Layout(openTop, openBottom)
   NewBorder = function(parent)
     local ok, o = pcall(B.NewBorder, parent)
-    if ok and o then return o end
-    local ok2, d = pcall(DrawnBorder, parent)
-    return ok2 and d or nil
+    if not (ok and o) then
+      local ok2, d = pcall(DrawnBorder, parent)
+      o = ok2 and d or nil
+    end
+    if o then B.made[o] = true end
+    return o
+  end,
+  -- (API 5) "frame" (the map as the player frame's well, a nameplate row under it) or "header" (1.1.0's)
+  GetLook = function() return ns.LookName() end,
+  -- (API 5, the frame look) another addon's bar under the map as our nameplate: we put the coordinates
+  -- on it, left of its last rightReserve units, and fit zoneText (its font string) in what's left;
+  -- nil when the bar goes (our own row comes back). Ignored in the header look.
+  SetNameplate = function(bar, zoneText, rightReserve)
+    if ns.Look and ns.Look.on then ns.Try("nameplate", ns.Look.SetNameplate, bar, zoneText, rightReserve) end
   end,
 }
 SiobiMinimap.Border = SiobiMinimap.GetBorder()
