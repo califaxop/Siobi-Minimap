@@ -316,5 +316,19 @@ test("for Hereabouts (API 4): its bar names the zone: the zone's text goes, the 
   assert(next(ns.errors) == nil, "no errors caught")
 end)
 
+test("a tip, once per account, to pair it with Hereabouts (not when Hereabouts is loaded)", function()
+  local function count() local n = 0; for _, l in ipairs(PRINTS) do if l:find("use Siobi Minimap with Hereabouts", 1, true) then n = n + 1 end end; return n end
+  assert(ns.db.pairTipShown == true, "shown at login (marked)")
+  PRINTS = {}; ns.db.pairTipShown = nil
+  MOCK.Fire("PLAYER_LOGIN")
+  assert(count() == 1 and ns.db.pairTipShown == true, "shown")
+  MOCK.Fire("PLAYER_LOGIN")
+  assert(count() == 1, "never again")
+  ns.db.pairTipShown = nil; MOCK.loaded.Hereabouts = true
+  MOCK.Fire("PLAYER_LOGIN")
+  assert(count() == 1 and ns.db.pairTipShown == nil, "Hereabouts loaded: no tip")
+  MOCK.loaded.Hereabouts = nil; ns.db.pairTipShown = true
+end)
+
 io.write(string.format("\n%d passed, %d failed\n", passed, failed))
 os.exit(failed == 0 and 0 or 1)

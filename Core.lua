@@ -54,6 +54,20 @@ ns.On("ADDON_LOADED", function(name)
   ns.db = SiobiMinimapDB
 end)
 
+-- (1.2.0) Once per account, a tip when Hereabouts isn't loaded: the two are made to sit together (its
+-- quest list attaches under the map as one frame). Never shown again, nor when it's loaded.
+ns.PAIR_TIP = "For the best experience, use Siobi Minimap with Hereabouts: its quest list attaches under the map as one frame."
+ns.On("PLAYER_LOGIN", function()
+  local function Show()
+    local db = ns.db
+    if not db or db.pairTipShown then return end
+    if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Hereabouts") then return end
+    db.pairTipShown = true
+    ns.Print(ns.PAIR_TIP)
+  end
+  if C_Timer and C_Timer.After then C_Timer.After(5, Show) else Show() end
+end)
+
 SLASH_SIOBIMINIMAP1, SLASH_SIOBIMINIMAP2 = "/sminimap", "/smm"
 SlashCmdList.SIOBIMINIMAP = function(msg)
   local cmd, arg = (msg or ""):lower():match("^(%S*)%s*(.-)$")
