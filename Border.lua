@@ -170,8 +170,16 @@ SiobiMinimap = {
     if o then B.made[o] = true end
     return o
   end,
-  -- (API 5) "frame" (a map window: the zone as its title, nothing under the map but the divider; a
-  -- list joined below starts right under it) or "header" (1.1.0's)
+  -- (API 5) "frame" (a map window: the zone on an islet at the top, nothing under the map but the
+  -- divider; a list joined below starts right under it) or "header" (1.1.0's)
   GetLook = function() return ns.LookName() end,
+  -- (API 5, frame look) a place for Hereabouts' fold button in the bottom row (the clock, the
+  -- calendar, then it): true returns our slot frame (ROW square, in our units) to anchor and scale
+  -- the button to; false gives the room back. nil in the header look.
+  SetFoldSlot = function(on)
+    if not (ns.Look and ns.Look.on) then return nil end
+    local ok, slot = pcall(ns.Look.SetFoldSlot, on)
+    return ok and slot or nil
+  end,
 }
 SiobiMinimap.Border = SiobiMinimap.GetBorder()

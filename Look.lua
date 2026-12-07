@@ -1,12 +1,13 @@
 -- (1.2.0) The frame look (SiobiMinimapDB.look "frame", the default; /smm look header for 1.1.0's).
--- The minimap as a map window in the player frame's bronze: the map fills the frame, the zone named
--- as the window's title on the top border's left (like the Zone Map's), a metal divider at the map's
--- bottom edge (Hereabouts' sections start right under it when its list is attached), the
--- coordinates small on the map's glass at the bottom right. N, E, S and W sit in the lip; the corner
--- buttons (tracking, the clock, the calendar, the add-on button, mail; the sun at the right) sit dim
--- under the title until the cursor comes over the map. Nothing of Blizzard's is reparented: frames
--- are anchored across, corrected by their effective scales (as PlaceDiel does), and placed again from
--- the same hooks as the header (Square.lua). The header look never runs any of this.
+-- The minimap as a map window in the player frame's bronze: the map fills the frame, a metal divider
+-- at the map's bottom edge (Hereabouts' sections start right under it when its list is attached).
+-- Inside the border, at the top's middle, one group: the tracking button, the zone on a small dark
+-- islet, the sun / moon; N in the lip above it. At the bottom left, one row: the clock, the calendar
+-- (the add-on button and mail beside it, when shown), and Hereabouts' fold button when it asks for
+-- the slot (SetFoldSlot). The coordinates small on the glass at the bottom right, the zoom buttons
+-- over them while the cursor is on the map. Nothing of Blizzard's is reparented: frames are anchored
+-- across, corrected by their effective scales, and placed again from the same hooks as the header
+-- (Square.lua). The header look never runs any of this.
 local _, ns = ...
 local L = {}
 ns.Look = L
@@ -17,13 +18,15 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 local BRONZE = B.BRONZE
 local HOVER = { 1, 0.86, 0.5 }    -- the border, lit
 local TINT = 0.5                  -- how far toward it while hovered (0: no tint)
-local ROW = 18                    -- the corner buttons' row
-local ART = 16                    -- each button's art, tall, in the row
-local GAP = 2                     -- between the row's buttons
-local N_ROOM = 28                 -- kept clear at the top's middle, for N
-local DIEL = 20                   -- the sun / moon, across
-local REST = 0.55                 -- the corner buttons' alpha at rest
-local FADE = 0.15                 -- seconds from rest to full (and back)
+local ROW = 18                    -- the bottom row: each button this tall (its art)
+local GAP = 4                     -- between the row's slots (the clock, the calendar's, the fold)
+local SUB_GAP = 1                 -- the add-on button and mail, beside the calendar in its slot
+local S_ROOM = 28                 -- kept clear at the bottom's middle, for S
+local ISLET_H = 20                -- the zone's islet, tall; the icons beside it this tall too
+local ISLET_PAD = 8               -- the name in from the islet's ends
+local ISLET_GAP = 6               -- the icons from the islet
+local ISLET_FILL = 0.65
+local FADE = 0.15                 -- seconds for the zoom buttons to fade in (and out)
 local LEAVE = 0.25                -- the cursor gone this long before they fade (map to clock: no flicker)
 local LETTER = 9                  -- the compass letters' size
 local LETTER_A = 0.9
@@ -32,14 +35,12 @@ local TICK = 3                    -- each letter's tick, on its inward side
 local DIVIDER_A = 0.7
 local ZONE = { 0.91, 0.77, 0.47 } -- the title's colour (Hereabouts' zone colour)
 local GOLD = { 1, 0.82, 0 }       -- the coordinates'
-local TITLE_SIZE = 14             -- the title's font size
-local TITLE_H = 20                -- its plate, tall (centred on the top border)
-local TITLE_PAD = 6               -- the zone's name in from the plate's ends
+local ZONE_SIZE = 14              -- the zone's font size
 local COORD_SIZE = 11             -- the coordinates' font size
-local COORD_LIFT = 4              -- above the divider
-local COORD_RIGHT = 4 + 17 + 3    -- in from the bronze: clear of the zoom buttons' column (17 across)
+local COORD_LIFT = 4              -- above the lip (the band's inner edge)
+local COORD_H = 12                -- their line, tall (the zoom buttons sit above it)
 local S_LIFT = 4                  -- S (and the lip's bottom) this much higher: clear of the divider
-L.ROW, L.REST, L.TINT = ROW, REST, TINT
+L.ROW, L.TINT, L.ISLET_H = ROW, TINT, ISLET_H
 
 local function Eff(r)
   if not (r and r.GetEffectiveScale) then return 1 end
@@ -187,70 +188,68 @@ local function PlaceDivider()
 end
 
 ---------------------------------------------------------------------------
--- The title: the zone's name on the top border's left, like a map window's (the Zone Map's), on a
--- small plate of our bronze only as wide as the name; a long subzone is cut short before N's room.
--- Blizzard's zone button lies over it (invisible): a click opens the map, its tooltip has the
--- whole name. The corner buttons' row sits under it, inside the map.
+-- The islet: the zone's name on a small dark plate inside the border at the top's middle, only as
+-- wide as the name (a long subzone widens it until it would meet the icons, then is cut short),
+-- under N's lip. Blizzard's zone button lies over it (invisible): a click opens the map, its tooltip
+-- has the whole name.
 ---------------------------------------------------------------------------
-local function TitleBottom() return ns.LINE / 2 + TITLE_H / 2 end   -- from the frame's top
-local function MakeTitle(f)
-  local t = CreateFrame("Frame", "SiobiMinimapTitle", f)
+-- the islet's top, from the frame's top: under N and its tick (the compass's lip)
+function L.IsletTop()
+  return ns.INSET + (ns.LINE - ns.INSET) + LIP + LETTER + 1 + TICK + 1
+end
+local function MakeIslet(f)
+  local t = CreateFrame("Frame", "SiobiMinimapIslet", f)
   t:SetFrameLevel(f:GetFrameLevel() + 3)
-  t:SetHeight(TITLE_H)
+  t:SetHeight(ISLET_H)
   t.fill = t:CreateTexture(nil, "BACKGROUND")
   t.fill:SetPoint("TOPLEFT", 1, -1); t.fill:SetPoint("BOTTOMRIGHT", -1, 1)
-  t.fill:SetColorTexture(0.03, 0.03, 0.03, 0.92)
-  t.border = SiobiMinimap.NewBorder(t)    -- (ours: tinted with the housing on hover)
+  t.fill:SetColorTexture(0.02, 0.02, 0.02, ISLET_FILL)
+  t.edges = {}
+  for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true },
+    { "TOPLEFT", "BOTTOMLEFT", false }, { "TOPRIGHT", "BOTTOMRIGHT", false } }) do
+    local x = t:CreateTexture(nil, "BORDER")
+    x:SetTexture(WHITE)
+    x:SetVertexColor(BRONZE[1], BRONZE[2], BRONZE[3], 1)
+    x:SetPoint(e[1]); x:SetPoint(e[2])
+    if e[3] then x:SetHeight(1) else x:SetWidth(1) end
+    Crisp(x)
+    t.edges[#t.edges + 1] = x
+  end
   t.text = t:CreateFontString(nil, "OVERLAY")
-  local path, _, flags = "Fonts\\FRIZQT__.TTF", nil, ""
+  local path, flags = "Fonts\\FRIZQT__.TTF", ""
   local hf = HeaderFont()
   if hf and hf.GetFont then local p, _, fl = hf:GetFont(); if type(p) == "string" then path, flags = p, fl or "" end end
-  t.text:SetFont(path, TITLE_SIZE, flags)
+  t.text:SetFont(path, ZONE_SIZE, flags)
   t.text:SetShadowOffset(1, -1); t.text:SetShadowColor(0, 0, 0, 0.9)
-  t.text:SetJustifyH("LEFT")
+  t.text:SetJustifyH("CENTER")
   t.text:SetWordWrap(false)
   t.text:SetTextColor(ZONE[1], ZONE[2], ZONE[3])
-  t.text:SetPoint("LEFT", t, "LEFT", TITLE_PAD, 0)
-  L.title = t
+  t.text:SetPoint("CENTER", t, "CENTER", 0, 0)
+  L.islet = t
 end
 
 function L.UpdateZone()
-  local t, f = L.title, B.frame
-  if not (t and f) then return end
+  local t = L.islet
+  if not t then return end
   local z = (GetMinimapZoneText and GetMinimapZoneText()) or (GetRealZoneText and GetRealZoneText()) or ""
   t.text:SetText(z)
   t.text:SetWidth(0)
-  local most = ns.OUTER / 2 - N_ROOM / 2 - 2 * TITLE_PAD        -- (the name stops before N's room)
-  local w = math.min(Num(t.text:GetStringWidth()) or 0, most)
-  if w <= 0 then w = math.min(80, most) end
-  t.text:SetWidth(w)
-  t:SetWidth(w + 2 * TITLE_PAD)
-  t:ClearAllPoints()
-  t:SetPoint("LEFT", f, "TOPLEFT", 0, -ns.LINE / 2)             -- flush left, centred on the top border
-  L.titleW = w + 2 * TITLE_PAD
-  -- Blizzard's zone button over it, the plate's size
-  local zb = MinimapCluster and MinimapCluster.ZoneTextButton
-  if zb then
-    local k = Eff(t) / Eff(zb)
-    zb:SetAlpha(0)            -- (its plate and text: our title names the zone; it stays clickable)
-    zb:ClearAllPoints()
-    zb:SetPoint("TOPLEFT", t, "TOPLEFT", 0, 0)
-    zb:SetSize(L.titleW * k, TITLE_H * k)
-    zb:SetFrameLevel(f:GetFrameLevel() + 4)
-  end
+  L.zoneW = Num(t.text:GetStringWidth()) or 80
+  if L.on and B.frame then L.PlaceChrome() end
 end
 
 ---------------------------------------------------------------------------
 -- The coordinates: Blizzard's text (it still writes it), small and gold on the map's glass at its
--- bottom right, just above the divider, left of the zoom buttons' column; no box
+-- bottom right, just above the lip; no box (the zoom buttons over them, while hovered)
 ---------------------------------------------------------------------------
 function L.PlaceCoords()
   local f, m = B.frame, _G.Minimap
   local pc, text = Coords()
   if not (f and m and pc and text) then return end
   local k = Eff(m) / REff(text)
+  local lip = ns.LINE - ns.INSET
   text:ClearAllPoints()
-  text:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -((ns.LINE - ns.INSET) + COORD_RIGHT) * k, (1 + COORD_LIFT) * k)
+  text:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -(lip + ns.PAD) * k, (lip + COORD_LIFT) * k)
   if text.SetJustifyH then text:SetJustifyH("RIGHT") end
   if text.GetFont and text.SetFont then
     local path, _, flags = text:GetFont()
@@ -261,41 +260,35 @@ function L.PlaceCoords()
   if pc.SetFrameStrata then pc:SetFrameStrata(f:GetFrameStrata() or "LOW") end
   pc:SetFrameLevel(f:GetFrameLevel() + 3)
 end
+-- (Square.lua's zoom buttons) how far above the corner: over the coordinates
+function L.ZoomLift() return COORD_LIFT + COORD_H + 2 end
 
 ---------------------------------------------------------------------------
--- The corner buttons: one row at the top left (tracking, the clock, the calendar, the add-on button,
--- mail when there's some), each the same height on screen by its own art; the sun at the top right.
--- A clear gap for N at the top's middle: the row shrinks rather than reach it.
+-- The buttons. Each is scaled so its own art is `tall` on screen (in our frame's units), anchored
+-- across by its middle, corrected by the scales.
 ---------------------------------------------------------------------------
 local COMPARTMENT_TEXT_X, COMPARTMENT_TEXT_Y = 0.3, 0.5   -- "14" on its art's box (Square.lua's)
-local function Items()
-  local c = MinimapCluster
-  local list = {}
-  local t = type(c.Tracking) == "table" and c.Tracking or nil
-  if t then list[#list + 1] = { b = t, art = type(t.Button) == "table" and t.Button or t, fill = 43 / 46 } end
-  local clock = _G.TimeManagerClockButton
-  if clock then list[#list + 1] = { b = clock, clock = true } end
-  local cal = _G.GameTimeFrame
-  if cal then list[#list + 1] = { b = cal, art = type(cal.StateTexture) == "table" and cal.StateTexture or cal, fill = 44 / 46 } end
+local function Shown(b) return b and (not b.IsShown or b:IsShown()) end
+local function Compartment()
   local ac = _G.AddonCompartmentFrame
-  if ac then
-    -- its art centred in it (Blizzard's sits off), "14" on the art's box
-    for _, key in ipairs({ "StateTexture", "AddTexture" }) do
-      local tx = ac[key]
-      if type(tx) == "table" and tx.ClearAllPoints then tx:ClearAllPoints(); tx:SetPoint("CENTER") end
-    end
-    local tx = type(ac.Text) == "table" and ac.Text or nil
-    if tx and tx.ClearAllPoints then tx:ClearAllPoints(); tx:SetPoint("CENTER", ac, "CENTER", COMPARTMENT_TEXT_X, COMPARTMENT_TEXT_Y) end
-    list[#list + 1] = { b = ac, art = ac, fill = 36 / 44 }
+  if not Shown(ac) then return nil end
+  -- its art centred in it (Blizzard's sits off), the count on the art's box
+  for _, key in ipairs({ "StateTexture", "AddTexture" }) do
+    local tx = ac[key]
+    if type(tx) == "table" and tx.ClearAllPoints then tx:ClearAllPoints(); tx:SetPoint("CENTER") end
   end
-  local ind = type(c.IndicatorFrame) == "table" and c.IndicatorFrame or nil
+  local tx = type(ac.Text) == "table" and ac.Text or nil
+  if tx and tx.ClearAllPoints then tx:ClearAllPoints(); tx:SetPoint("CENTER", ac, "CENTER", COMPARTMENT_TEXT_X, COMPARTMENT_TEXT_Y) end
+  return { b = ac, art = ac, fill = 36 / 44 }
+end
+local function Mail()
+  local ind = type(MinimapCluster.IndicatorFrame) == "table" and MinimapCluster.IndicatorFrame or nil
   local mail = ind and type(ind.MailFrame) == "table" and ind.MailFrame or nil
-  if mail and mail.IsShown and mail:IsShown() then list[#list + 1] = { b = ind, art = mail, fill = 1 } end
-  return list, ind, mail
+  return ind, (mail and mail.IsShown and mail:IsShown()) and { b = ind, art = mail, fill = 1 } or nil
 end
 
--- an item's art, in our frame's units, and how much bigger it should be (its art ART tall on screen)
-local function Measure(it, fe)
+-- an item's art, in our frame's units, and how much bigger it should be (its art `tall` on screen)
+local function Measure(it, fe, tall)
   local b, art = it.b, it.art or it.b
   local aw, ah = Num(art.GetWidth and art:GetWidth()), Num(art.GetHeight and art:GetHeight())
   if not (aw and ah) then art = b; aw, ah = Num(b:GetWidth()), Num(b:GetHeight()) end
@@ -303,7 +296,7 @@ local function Measure(it, fe)
   local be = Eff(b)
   local ae = art == b and be or REff(art)
   local hf = ah * ae / fe
-  it.r = (ART / (it.fill or 1)) / hf
+  it.r = (tall / (it.fill or 1)) / hf
   it.w = aw * ae / fe * it.r
   -- the art's middle off the button's, in the button's own units (kept when it's scaled)
   it.dx, it.dy = 0, 0
@@ -341,69 +334,133 @@ local function MeasureClock(it, fe)
   it.r, it.dx, it.dy = 1, 0, 0
 end
 
-local function PlaceItems(f)
-  local fe = Eff(f)
-  local items, ind = Items()
-  local x0 = ns.LINE + ns.PAD
-  -- (under the title on the top border: moved down to clear it, never the title up)
-  local yc = math.max(ns.LINE + ns.PAD, TitleBottom() + 2) + ROW / 2
-  local room = ns.OUTER / 2 - N_ROOM / 2 - x0
-  local total = 0
-  for _, it in ipairs(items) do
-    if it.clock then MeasureClock(it, fe) else Measure(it, fe) end
-    total = total + it.w
+-- placed: its middle at (cx, cy) in our frame's units from `corner` (y up), `s` times its measure
+local function Put(f, it, corner, cx, cy, s, level)
+  local b = it.b
+  if it.clock then
+    b:SetScale(L.clockScale * s)
+    b:SetSize(it.ownW, it.ownH)
+    local ticker = _G.TimeManagerClockTicker
+    if ticker and ticker.ClearAllPoints then ticker:ClearAllPoints(); ticker:SetPoint("CENTER", b, "CENTER", 0, 0) end
+  elseif it.slot then
+    b:SetSize(ROW * s, ROW * s)
+  else
+    b:SetScale((Num(b:GetScale()) or 1) * it.r * s)
   end
-  total = total + GAP * math.max(0, #items - 1)
+  local k = Eff(b) / Eff(f)
+  b:ClearAllPoints()
+  b:SetPoint("CENTER", f, corner, cx / k - (it.dx or 0), cy / k - (it.dy or 0))
+  b:SetFrameLevel(level)
+  if it.art and it.art ~= b and it.art.SetFrameLevel then it.art:SetFrameLevel(level + 1) end
+  L.chrome[#L.chrome + 1] = b
+end
+
+-- the top: the tracking button, the islet, the sun / moon, centred as one group under N
+local function PlaceTop(f, fe, level)
+  local t = L.islet
+  local inner = ns.OUTER - 2 * (ns.LINE + ns.PAD)
+  local c = MinimapCluster
+  local track = type(c.Tracking) == "table" and { b = c.Tracking, art = type(c.Tracking.Button) == "table" and c.Tracking.Button or c.Tracking, fill = 43 / 46 } or nil
+  if track then Measure(track, fe, ISLET_H) end
+  local diel = c.DielFrame
+  local tw, dw = track and track.w or 0, diel and ISLET_H or 0
+  local icons = tw + dw + (track and ISLET_GAP or 0) + (diel and ISLET_GAP or 0)
+  local most = inner - icons
+  local w = math.min((L.zoneW or 80) + 2 * ISLET_PAD, most)
+  t.text:SetWidth(math.max(1, w - 2 * ISLET_PAD))
+  t:SetWidth(w)
+  local top = L.IsletTop()
+  local cy = -(top + ISLET_H / 2)
+  local total = icons + w
+  local x = (ns.OUTER - total) / 2
+  if track then
+    Put(f, track, "TOPLEFT", x + tw / 2, cy, 1, level)
+    x = x + tw + ISLET_GAP
+  end
+  t:ClearAllPoints()
+  t:SetPoint("TOPLEFT", f, "TOPLEFT", x, -top)
+  L.isletX, L.isletW = x, w
+  x = x + w
+  if diel then
+    x = x + ISLET_GAP
+    local dwNow = (Num(diel:GetWidth()) or 42) * Eff(diel) / fe
+    diel:SetScale((Num(diel:GetScale()) or 1) * ISLET_H / dwNow)
+    local k = Eff(diel) / fe
+    diel:ClearAllPoints()
+    diel:SetPoint("CENTER", f, "TOPLEFT", (x + dw / 2) / k, cy / k)
+    diel:SetFrameLevel(level)
+    L.chrome[#L.chrome + 1] = diel
+    L.dielX = x + dw / 2
+  end
+  L.topGroup = { x0 = (ns.OUTER - total) / 2, w = total, track = track }
+  -- Blizzard's zone button over the islet, its size
+  local zb = c.ZoneTextButton
+  if zb then
+    local k = Eff(t) / Eff(zb)
+    zb:SetAlpha(0)            -- (its plate and text: the islet names the zone; it stays clickable)
+    zb:ClearAllPoints()
+    zb:SetPoint("TOPLEFT", t, "TOPLEFT", 0, 0)
+    zb:SetSize(w * k, ISLET_H * k)
+    zb:SetFrameLevel(f:GetFrameLevel() + 4)
+  end
+end
+
+-- the bottom left: the clock, the calendar (the add-on button and mail beside it), the fold's slot;
+-- the same gap between the three; shrunk rather than reach S
+local function PlaceBottom(f, fe, level)
+  local slots = {}
+  local clock = _G.TimeManagerClockButton
+  if clock then local it = { b = clock, clock = true }; MeasureClock(it, fe); slots[#slots + 1] = { it } end
+  local cal = {}
+  local gt = _G.GameTimeFrame
+  if gt then local it = { b = gt, art = type(gt.StateTexture) == "table" and gt.StateTexture or gt, fill = 44 / 46 }; Measure(it, fe, ROW); cal[#cal + 1] = it end
+  local ac = Compartment()
+  if ac then Measure(ac, fe, ROW); cal[#cal + 1] = ac end
+  local ind, mail = Mail()
+  if mail then Measure(mail, fe, ROW); cal[#cal + 1] = mail end
+  if #cal > 0 then slots[#slots + 1] = cal end
+  if L.foldOn and L.slot then slots[#slots + 1] = { { b = L.slot, slot = true, w = ROW } } end
+  local total = 0
+  for _, sl in ipairs(slots) do
+    for i, it in ipairs(sl) do total = total + it.w + (i > 1 and SUB_GAP or 0) end
+  end
+  total = total + GAP * math.max(0, #slots - 1)
+  local x0 = ns.LINE + ns.PAD
+  local room = ns.OUTER / 2 - S_ROOM / 2 - x0
   local s = (total > room and total > 0) and room / total or 1
   L.shrink, L.rowWidth = s, total * s
-  local level = f:GetFrameLevel() + 4
+  local cy = ns.LINE + ns.PAD + ROW / 2
   local x = x0
-  L.chrome = {}
-  for _, it in ipairs(items) do
-    local b = it.b
-    if it.clock then
-      b:SetScale(L.clockScale * s)
-      b:SetSize(it.ownW, it.ownH)
-      local ticker = _G.TimeManagerClockTicker
-      if ticker and ticker.ClearAllPoints then ticker:ClearAllPoints(); ticker:SetPoint("CENTER", b, "CENTER", 0, 0) end
-    else
-      b:SetScale((Num(b:GetScale()) or 1) * it.r * s)
+  L.items, L.slots = {}, slots
+  for si, sl in ipairs(slots) do
+    sl.x = x
+    for i, it in ipairs(sl) do
+      if i > 1 then x = x + SUB_GAP * s end
+      local w = it.w * s
+      Put(f, it, "BOTTOMLEFT", x + w / 2, cy, s, level)
+      it.x, it.wPlaced = x, w
+      L.items[#L.items + 1] = it
+      x = x + w
     end
-    local k = Eff(b) / fe
-    local w = it.w * s
-    b:ClearAllPoints()
-    b:SetPoint("CENTER", f, "TOPLEFT", (x + w / 2) / k - it.dx, -yc / k - it.dy)
-    b:SetFrameLevel(level)
-    if it.art and it.art ~= b and it.art.SetFrameLevel then it.art:SetFrameLevel(level + 1) end
-    it.x, it.wPlaced = x, w
-    x = x + w + GAP * s
-    L.chrome[#L.chrome + 1] = b
+    sl.w = x - sl.x
+    if si < #slots then x = x + GAP * s end
   end
-  L.rowEnd, L.items = x - GAP * s, items
-  if ind then
-    local seen = false
-    for _, b in ipairs(L.chrome) do if b == ind then seen = true end end
-    if not seen then L.chrome[#L.chrome + 1] = ind end
-  end
-  -- the sun / moon: DIEL across, at the right, on the row's middle
-  local diel = MinimapCluster.DielFrame
-  if diel then
-    local w = Num(diel:GetWidth()) or 42
-    local cur = w * Eff(diel) / fe
-    diel:SetScale((Num(diel:GetScale()) or 1) * DIEL / cur)
-    local k = Eff(diel) / fe
-    local cx = ns.OUTER - ns.LINE - ns.PAD - DIEL / 2
-    diel:ClearAllPoints()
-    diel:SetPoint("CENTER", f, "TOPLEFT", cx / k, -yc / k)
-    diel:SetFrameLevel(level)
-    L.dielX = cx
-    L.chrome[#L.chrome + 1] = diel
-  end
+  L.rowEnd, L.rowY = x, cy
+  if L.slot then L.slot:SetShown(L.foldOn and true or false) end
+  if ind and not mail then L.chrome[#L.chrome + 1] = ind end
+end
+
+local function PlaceItems(f)
+  local fe = Eff(f)
+  local level = f:GetFrameLevel() + 4
+  L.chrome = {}
+  PlaceTop(f, fe, level)
+  PlaceBottom(f, fe, level)
 end
 
 function L.PlaceChrome()
   local f = B.frame
-  if L.placing or not (f and MinimapCluster and L.on) then return end
+  if L.placing or not (f and MinimapCluster and L.on and L.islet) then return end
   L.placing = true
   local ok, err = pcall(PlaceItems, f)
   L.placing = false
@@ -411,10 +468,22 @@ function L.PlaceChrome()
   if not ok then error(err, 0) end
 end
 
+-- (API 5) Hereabouts' fold button's place in the bottom row: on, the row makes room for it and our
+-- slot (a frame ROW square, in our units) is returned for it to sit on; off, the row closes up
+function L.SetFoldSlot(on)
+  if not (L.on and L.slot) then return nil end
+  on = on and true or false
+  if on ~= (L.foldOn or false) then
+    L.foldOn = on
+    L.PlaceChrome()
+  end
+  return on and L.slot or nil
+end
+
 ---------------------------------------------------------------------------
--- Quiet until used: the corner buttons at REST, full while the cursor is over the map or one of
--- them (fading FADE either way, LEAVE after it goes); the zoom buttons only then; the border a
--- touch brighter then. The driver also turns the compass with the map.
+-- The zoom buttons only while the cursor is over the map or one of the buttons (fading FADE either
+-- way, LEAVE after it goes), the border a touch brighter then; everything else stays at full. The
+-- driver also turns the compass with the map.
 ---------------------------------------------------------------------------
 L.k, L.lastIn = 0, -math.huge
 local function Hovered()
@@ -440,8 +509,7 @@ local function Zoom(k)
   end
 end
 function L.Paint(k)
-  local a = REST + (1 - REST) * k
-  for _, b in ipairs(L.chrome or {}) do b:SetAlpha(a) end
+  for _, b in ipairs(L.chrome or {}) do b:SetAlpha(1) end
   Zoom(k)
   if TINT > 0 then
     local t = TINT * k
@@ -482,9 +550,8 @@ function L.Apply()
   L.rotating = Rotating() and true or false
   L.facing = nil
   L.PlaceCompass(nil)
-  L.UpdateZone()
   L.PlaceCoords()
-  L.PlaceChrome()
+  L.UpdateZone()      -- (and the buttons: the islet's width sets the top's group)
   -- the clock's text: placed again when its shape changes (12 / 24 hours)
   local ticker = _G.TimeManagerClockTicker
   if ticker and ticker.SetText and not L.tickerHooked then
@@ -507,7 +574,10 @@ function L.Start(m)
   local f = B.frame
   MakeCompass(f)
   MakeDivider(f)
-  MakeTitle(f)
+  MakeIslet(f)
+  L.slot = CreateFrame("Frame", "SiobiMinimapFoldSlot", f)
+  L.slot:SetSize(ROW, ROW)
+  L.slot:Hide()
   L.AnchorFrame()
   L.driver = CreateFrame("Frame", nil, f)
   L.driver:SetScript("OnUpdate", function(self, dt) ns.Try("look", L.Step, self, dt) end)

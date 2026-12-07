@@ -151,7 +151,7 @@ function Q.SetZoneShown(on)
   on = on ~= false
   if on == Q.zoneShown then return end
   Q.zoneShown = on
-  if Q.frameLook then return end   -- (1.2.0: the frame look names the zone as its title)
+  if Q.frameLook then return end   -- (1.2.0: the frame look names the zone on its islet)
   if Q.applied then Q.PlaceHeader(); PlaceDiel() end
 end
 
@@ -372,7 +372,8 @@ local function PlaceZoom()
   if not (m and f) then return end
   local edge = ns.MAP / 2 - (ns.LINE - ns.INSET) - ns.PAD              -- the corner, clear of the border's line
   local x = edge - ZOOM_W / 2
-  local outY = -edge + OUT_H / 2
+  -- (1.2.0, the frame look: over the coordinates, which sit in that corner)
+  local outY = -edge + OUT_H / 2 + (Q.frameLook and ns.Look and ns.Look.ZoomLift() or 0)
   local inY = outY + OUT_H / 2 + ZOOM_GAP + IN_H / 2
   local level = f:GetFrameLevel() + 3
   for key, y in pairs({ ZoomIn = inY, ZoomOut = outY, ZoomHitArea = (inY + outY) / 2 }) do
@@ -403,8 +404,10 @@ local function PlaceQueue()
   end
   local inset = (ns.LINE - ns.INSET) + ns.PAD                  -- map units, from the map's edge
   local k = m:GetEffectiveScale() / b:GetEffectiveScale()      -- (the eye's parent is UIParent, with its own scale)
+  -- (1.2.0, the frame look: above the clock's row in that corner)
+  local lift = (Q.frameLook and ns.Look) and (ns.Look.ROW + 2) or 0
   b:ClearAllPoints()
-  b:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", inset * k, inset * k)
+  b:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", inset * k, (inset + lift) * k)
   Q.queue = "bottom left corner"
 end
 Q.PlaceQueue = PlaceQueue

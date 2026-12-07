@@ -36,8 +36,8 @@ function ns.Probe(arg)
   add("on: " .. tostring(ns.db and ns.db.enabled) .. ", square applied: " .. tostring(ns.Square.applied))
   local LK = ns.Look
   if LK and LK.on then   -- (1.2.0)
-    add(format("look: frame; title %.1f wide; corner row %.1f wide (N kept clear from %.1f), scale %.2f; compass %s%s; wheel zoom %s; hover %.2f",
-      LK.titleW or 0, LK.rowEnd or 0, ns.OUTER / 2 - 14, LK.shrink or 1,
+    add(format("look: frame; islet %.1f wide at %.1f; bottom row to %.1f (S kept clear from %.1f), scale %.2f, fold slot %s; compass %s%s; wheel zoom %s; hover %.2f",
+      LK.isletW or 0, LK.isletX or 0, LK.rowEnd or 0, ns.OUTER / 2 - 14, LK.shrink or 1, tostring(LK.foldOn or false),
       LK.compassShown and "shown" or "hidden", LK.rotating and " (turning with the map)" or "", tostring(LK.wheel or false), LK.k or 0))
   else
     add("look: header (1.1.0's)")
