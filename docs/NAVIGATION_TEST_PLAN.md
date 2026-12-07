@@ -26,16 +26,18 @@ them is a data-collection survey.
 
 | ID | Test | Status |
 |---|---|---|
-| W1 | Alt+click on the world map creates a waypoint (pin, status line) | Not run |
-| W2 | Plain click, Ctrl+click and right-click behave as before | Not run |
+| W1 | Alt+click on the world map creates a waypoint (pin, status line) | **Pass (in game, 2026-12-07, 71309)** |
+| W2 | Plain click, Ctrl+click and right-click behave as before | **Pass (in game, 2026-12-07, 71309)** |
 | W3 | Click the pin → navigation starts | Not run |
 | W4 | New waypoint replaces the active one | Not run |
 | W5 | `/smm nav clear` removes pin and overlays | Not run |
-| W6 | Save / name / note / re-select / remove | Not run |
-| W7 | `/reload` and logout keep active and saved waypoints | Not run |
+| W6 | Save / name / note / re-select / remove | **Pass (in game, 2026-12-07, 71309)** for save and list (note, go, remove: offline only) |
+| W7 | `/reload` and logout keep active and saved waypoints | **Pass (in game, 2026-12-07, 71309)** (/reload) |
 | W8 | Zone and continent change: waypoint kept, distance updates or shows "other continent" | Not run |
-| W9 | Flight master / dungeon entrance / Blizzard waypoint as destination | Not run |
-| W10 | Second character: own active waypoint, shared saved list | Not run |
+| W9 | Flight master / dungeon entrance / Blizzard waypoint as destination | **Pass (in game, 2026-12-07, 71309)** for flight masters. Dungeon entrances: no client API on Forever (audit §B.10a). Blizzard pin (`/smm nav pin`): offline only |
+| W10 | Second character: own active waypoint, shared saved list | **Pass (in game, 2026-12-07, 71309)** |
+| W11 | Walking to the pin: "arrived" within 10 yd, waypoint cleared | **Pass (in game, 2026-12-07, 71309)** |
+| W12 | World map opened in combat: no blocked action, `/smm errors` empty | **Pass (in game, 2026-12-07, 71309)** |
 
 ## 2. Route quality states and labels
 
