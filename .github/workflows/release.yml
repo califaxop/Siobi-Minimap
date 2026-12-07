@@ -66,7 +66,7 @@ jobs:
           EXCL=""; for d in $EXTRA; do EXCL="$EXCL --exclude=/$d"; done
           rsync -a --exclude='.git*' --exclude='.github' --exclude='.release' --exclude='.extra-addons' $EXCL \
             --exclude='README.md' --exclude='CHANGELOG.md' --exclude='DEVELOPMENT.md' --exclude='API_COMPATIBILITY.md' \
-            --exclude='LOCATION_SOURCES.md' --exclude='/tests' --exclude='/docs' --exclude='/art-source' --exclude='Logo-400.png' --exclude='*.zip' ./ ".release/$ADDON/"
+            --exclude='LOCATION_SOURCES.md' --exclude='/tests' --exclude='/docs' --exclude='/art-source' --exclude='/tools' --exclude='Logo-400.png' --exclude='*.zip' ./ ".release/$ADDON/"
           for d in $EXTRA; do cp -r "$d" ".release/$d"; done
           (cd .release && zip -qr "$ZIPNAME" "$ADDON" $EXTRA)
           unzip -l ".release/$ZIPNAME"
