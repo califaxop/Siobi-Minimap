@@ -106,12 +106,14 @@ SlashCmdList.SIOBIMINIMAP = function(msg)
     local any = false
     for where, e in pairs(ns.errors) do any = true; ns.Print(format("%s (x%d): %s", where, e.n, e.msg)) end
     if not any then ns.Print("no errors caught this session.") end
+  elseif cmd == "report" then
+    if ns.ShowBugReport then ns.ShowBugReport() end
   elseif cmd == "compat" then
     ns.Print(ns.Compat.Status())
     ns.Print(ns.Style.Describe())
   elseif cmd == "" or cmd == "options" or cmd == "config" then
     if ns.OpenOptions then ns.OpenOptions() end
   else
-    ns.Print("/smm (settings), /smm probe (what this client does with a square map), /smm buttons menu | map, /smm look frame | header, /smm on | off, /smm compat, /smm errors")
+    ns.Print("/smm (settings), /smm probe (what this client does with a square map), /smm buttons menu | map, /smm look frame | header, /smm on | off, /smm compat, /smm report (Bugs & Feedback), /smm errors")
   end
 end

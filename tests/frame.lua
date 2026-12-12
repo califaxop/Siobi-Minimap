@@ -497,5 +497,19 @@ test("1.3.0: compatibility: nothing else on, Siobi Minimap in use; /smm compat s
   assert(PRINTS[#PRINTS]:find("Look: Siobi Minimap's own.", 1, true), PRINTS[#PRINTS])
 end)
 
+test("1.3.1: Bugs & Feedback: the button, /smm report, the report line and its counters", function()
+  local shown
+  local real = ns.UI.ShowBugReport
+  ns.UI.ShowBugReport = function(cfg) shown = cfg; return true end
+  SlashCmdList.SIOBIMINIMAP("report")
+  assert(shown and shown.repo:find("siobi%-minimap/issues/new") and shown.title == "Siobi Minimap Bugs & Feedback", "the report window")
+  local line, stats = shown.build()
+  assert(line:find("^Siobi Minimap; client ") and line:find("Look: Siobi Minimap's own.", 1, true) and line:find("errors: none", 1, true), line)
+  assert(#stats == 6 and stats[1][3] == "in use" and stats[3][3] == "Siobi Minimap's own", "six counters")
+  ns.UI.ShowBugReport = real
+  assert(io.open("Options.lua"):read("*a"):find("bug = function() ns.ShowBugReport() end", 1, true), "the settings window's button")
+  assert(io.open(".github/ISSUE_TEMPLATE/bug_report.yml") and io.open(".github/ISSUE_TEMPLATE/feature_request.yml"), "the forms it links to")
+end)
+
 io.write(format("\n%d passed, %d failed\n", passed, failed))
 if failed > 0 then os.exit(1) end

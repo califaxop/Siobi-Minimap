@@ -148,6 +148,7 @@ end
 
 local function BuildWindow()
   window = UI.Settings({ name = "SiobiMinimapOptionsWindow", title = "Siobi Minimap",
+    bug = function() ns.ShowBugReport() end,
     pages = {
       { "General", "The square map, its look and where addons' buttons go.", GeneralPage },
       { "Parts", "What shows on the frame, and the zoom buttons.", PartsPage },
@@ -167,6 +168,51 @@ local function GetWindow()
   return window
 end
 ns.GetWindow = GetWindow
+-- (1.3.1) Bugs & Feedback (the settings window's button, /smm report): the report line to paste and a
+-- few counters, as the other addons' (Settings.lua UI.ShowBugReport)
+local function BugReport()
+  local okB, build, number, _, toc = pcall(GetBuildInfo)
+  local class = UnitClass and select(2, UnitClass("player"))
+  local level = UnitLevel and UnitLevel("player")
+  local db, B = ns.db, ns.Border
+  local on = SiobiMinimap and SiobiMinimap.IsActive and SiobiMinimap.IsActive()
+  local shown = {}
+  for _, p in ipairs(ns.Custom.PARTS) do if not ns.Custom.Show(p[1]) then shown[#shown + 1] = p[1] end end
+  local errs, nerr = {}, 0
+  for where, e in pairs(ns.errors) do nerr = nerr + 1; errs[#errs + 1] = where .. " x" .. e.n .. ": " .. e.msg end
+  local lines = {
+    string.format("Siobi Minimap; client %s (%s), interface %s; %s %s", okB and tostring(build) or "?",
+      okB and tostring(number) or "?", okB and tostring(toc) or "?", tostring(class), tostring(level)),
+    string.format("enabled %s, in use %s, look %s, border %s (%s), map %s inside %s", tostring(db.enabled), tostring(on),
+      ns.LookName(), tostring(B.kind), tostring(db.border), tostring(ns.MAP), tostring(ns.INSET)),
+    ns.Compat.Status(), ns.Style.Describe(),
+    string.format("buttons %s, zoom buttons %s, wheel %s, auto zoom %s, opacity %s, font %s, text %s, zone %s, decimals %s, parts off: %s",
+      db.buttonsInMenu and "menu" or "map", tostring(db.zoomButtons), tostring(db.wheelZoom), tostring(db.autoZoom),
+      tostring(db.opacity), db.font == "" and "Blizzard (Default)" or tostring(db.font), tostring(db.textSize), tostring(db.zoneSize),
+      tostring(db.coordDecimals), #shown > 0 and table.concat(shown, " ") or "none"),
+    "Hereabouts joined below: " .. tostring(B.joined and true or false),
+    "errors: " .. (nerr > 0 and table.concat(errs, "; ") or "none"),
+  }
+  local u = ns.Compat.Rival()
+  return table.concat(lines, " // "), {
+    { "Interface\\Icons\\INV_Misc_Map_01", "Square map", on and "in use" or (db.enabled and "standing aside" or "off") },
+    { "Interface\\Icons\\INV_Misc_Spyglass_02", "Look", ns.LookName() },
+    { "Interface\\Icons\\INV_Misc_Gem_Pearl_04", "Your UI's look", ns.Style.NAMES[ns.Style.Get().name] or "?" },
+    { "Interface\\Icons\\INV_Misc_Note_01", "Other minimap on", u and u.name or "none" },
+    { "Interface\\Icons\\INV_Misc_Book_09", "Hereabouts joined", B.joined and "yes" or "no" },
+    { "Interface\\Icons\\INV_Misc_QuestionMark", "Errors caught", tostring(nerr) },
+  }
+end
+local BUG = { name = "SiobiMinimapReportWindow", title = "Siobi Minimap Bugs & Feedback",
+  repo = "https://github.com/califaxop/siobi-minimap/issues/new",
+  included = "Included: Siobi Minimap's version, the game client, your class and level, its settings, which look and other UIs are in use, and errors it caught. Never: your name, realm, guild or other players.",
+  build = BugReport }
+function ns.ShowBugReport(kind)
+  local get = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+  BUG.version = get and get(ns.name, "Version") or nil
+  return UI.ShowBugReport(BUG, kind)
+end
+
 function ns.OpenOptions()
   local w = GetWindow()
   if w then UI.ToggleWindow(w) end
