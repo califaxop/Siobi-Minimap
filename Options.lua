@@ -69,9 +69,9 @@ end
 
 local function GeneralPage(_, R)
   R:Section("Siobi Minimap")
-  R:Check("Square minimap", S("enabled"), nil, "Siobi Minimap's square map and frame. Off: Blizzard (Default) round minimap. " .. RELOAD)
+  R:Check("Square minimap", S("enabled"), nil, "Siobi Minimap's square map and frame. Off: Blizzard's round minimap. " .. RELOAD)
   R:Selector("Look", 240, LOOKS, S("look"), nil, "Frame: the map in a window of its own, the zone on a pill at the top, the clock, calendar and add-on button along the bottom. Header: 1.1.0's bar across the top. " .. RELOAD)
-  R:Toggle("Addons' minimap buttons", 200, BUTTONS, S("buttonsInMenu"), nil, "In the add-on button: gathered into Blizzard's add-on button (the count). On the map: round its edge, as Blizzard (Default) does. " .. RELOAD)
+  R:Toggle("Addons' minimap buttons", 200, BUTTONS, S("buttonsInMenu"), nil, "In the add-on button: gathered into Blizzard's add-on button (the count). On the map: round its edge, as Blizzard does. " .. RELOAD)
   ReloadButton(R)
 end
 
@@ -82,7 +82,7 @@ local function PartsPage(_, R)
     R:Check(part[2], S("show." .. part[1]), Changed, part[3])
   end
   R:Section("Zoom")
-  R:Toggle("Zoom buttons", 200, ZOOMS, S("zoomButtons"), Changed, "The + and - buttons: while the mouse is over the map (Blizzard (Default) for this look), always, or never (the mouse wheel still zooms when it's on: Map).")
+  R:Toggle("Zoom buttons", 200, ZOOMS, S("zoomButtons"), Changed, "The + and - buttons: while the mouse is over the map (as this look came), always, or never (the mouse wheel still zooms when it's on: Map).")
 end
 
 local function BorderPage(_, R)
@@ -113,7 +113,7 @@ local function MapPage(_, R)
   R:Section("Map")
   R:Check("Zoom with the mouse wheel", S("wheelZoom"), Changed, "Scrolling over the map zooms in and out (Blizzard's own zoom).")
   R:Slider("Zoom back out after", 0, 60, 1, S("autoZoom"), function(v) return v == 0 and "Never" or (v .. " s") end, Changed,
-    "After you zoom in, the map zooms all the way back out after this long. 0: never (Blizzard (Default)). Up to 60 seconds.", 1)
+    "After you zoom in, the map zooms all the way back out after this long. 0: never, as Blizzard does. Up to 60 seconds.", 1)
   R:Slider("Opacity", 0.1, 1, 0.05, S("opacity"), pct, Changed, "How see-through the map is (its icons too). The frame round it stays solid where the client allows it. 10% to 100%.", 100)
 end
 
