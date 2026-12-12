@@ -13,6 +13,7 @@ UI.lua
 Suite.lua
 Changes.lua
 Settings.lua
+Style.lua
 Border.lua
 Compat.lua
 Square.lua

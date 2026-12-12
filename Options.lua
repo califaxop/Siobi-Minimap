@@ -28,7 +28,7 @@ local pct = function(v) return math.floor(v * 100 + 0.5) .. "%" end
 local LOOKS = { { "frame", "Frame (the map window)" }, { "header", "Header (1.1.0's)" } }
 local BUTTONS = { { true, "In the add-on button" }, { false, "On the map" } }
 local ZOOMS = { { "hover", "While hovered" }, { "always", "Always" }, { "never", "Never (wheel only)" } }
-local BORDERS = { { "bronze", "Bronze" }, { "class", "Your class's colour" }, { "custom", "A colour of your own" } }
+local BORDERS = { { "bronze", "Its own colour" }, { "class", "Your class's colour" }, { "custom", "A colour of your own" } }
 local DECIMALS = { { -1, "Blizzard (Default)" }, { 0, "None (45, 62)" }, { 1, "One (45.3, 62.1)" }, { 2, "Two (45.31, 62.07)" } }
 local BASE_FONTS = { { "Fonts\\FRIZQT__.TTF", "Friz Quadrata" }, { "Fonts\\ARIALN.TTF", "Arial Narrow" },
   { "Fonts\\MORPHEUS.TTF", "Morpheus" }, { "Fonts\\skurri.ttf", "Skurri" } }
@@ -86,10 +86,17 @@ local function PartsPage(_, R)
 end
 
 local function BorderPage(_, R)
+  R:Section("Look")
+  R:Check("Match EllesmereUI / FlareUI", S("matchUI"), nil, "With EllesmereUI installed, the frame takes the look it's on (its Appearance page: "
+    .. "EllesmereUI Style, WoW Forever, Blizzard Style or Classic WoW UI); with FlareUI, FlareUI's (its minimap's Border: Heavy Bronze, Thick or Thin). "
+    .. "Hereabouts' list joined below follows. Off: Siobi Minimap's own bronze. " .. RELOAD)
+  local look = R:Note("")
+  R:Track({ Refresh = function() look:SetText(ns.Style.Describe()) end })
+  ReloadButton(R)
   R:Section("Border")
   local sw
   R:Selector("Colour", 240, BORDERS, S("border"), function() Changed(); if sw then sw.Refresh() end end,
-    "Bronze: the frame as drawn. Your class's colour: the frame in it. A colour of your own: the one below.")
+    "Its own colour: the frame as its look draws it (bronze; black in EllesmereUI Style). Your class's colour: the frame in it. A colour of your own: the one below.")
   sw = R:Swatch("Your colour", function() return ns.db.borderColor end, function()
     ns.db.border = "custom"; Changed(); R.Refresh()
   end, "The frame's colour with \"A colour of your own\" (picking one chooses it).")
@@ -144,7 +151,7 @@ local function BuildWindow()
     pages = {
       { "General", "The square map, its look and where addons' buttons go.", GeneralPage },
       { "Parts", "What shows on the frame, and the zoom buttons.", PartsPage },
-      { "Border", "The frame's colour.", BorderPage },
+      { "Border", "The frame's look and colour.", BorderPage },
       { "Text", "The font, the text sizes and the coordinates' decimals.", TextPage },
       { "Map", "Wheel zoom, zooming back out, opacity.", MapPage },
       { "Compatibility", "EllesmereUI's and FlareUI's minimaps.", CompatPage },

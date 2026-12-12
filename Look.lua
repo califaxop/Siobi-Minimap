@@ -48,6 +48,42 @@ local CLOCK_PAD = 4               -- the clock's text in from its border's ends
 local RING_INNER = 33 / 42        -- the day / night badge's sun inside its ring (when only the ring is found)
 local TRACK_ART = 1.2             -- the tracking button's art, past the ring's hole (its own edge cut off)
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+-- (1.3.0 test 2) your UI's look (Style.lua, Border.lua B.KINDS): EllesmereUI Style and Classic WoW UI
+-- draw the pill and the row's borders as their own boxes (a flat box in a 1 unit black line; the
+-- tooltip's tile in its border) instead of Forever's art, and colour the text and letters their way;
+-- FlareUI's look tints Forever's art as FlareUI's minimap does (MM.ART_TINT)
+local BOXES = {
+  flat = { fill = { 0.103, 0.095, 0.088, 0.92 }, edge = { 0, 0, 0 }, inset = 1, text = { 1, 1, 1 }, letter = { 0.8, 0.8, 0.8 } },
+  classic = { file = "Interface\\Tooltips\\UI-Tooltip-Background", fill = { 0.09, 0.09, 0.19, 0.92 }, edge = { 1, 1, 1 }, inset = 3,
+    text = { 1, 0.82, 0 }, letter = { 1, 0.82, 0 } },
+}
+local ART_TINT = { bronze = { 0.88, 0.80, 0.66 }, edge = { 0.88, 0.80, 0.66 } }
+local function Box() return BOXES[B.kind] end
+-- a box of the look's drawn on the frame itself (its own pieces, Border.lua, and a fill under them;
+-- the frame's text above both); hollow: no fill
+local function PaintBox(z, hollow)
+  local bx = Box()
+  if not bx then return false end
+  if not z.box then
+    local ok, o = pcall(B.MakeKind, z, B.kind)
+    if not (ok and o) then return false end
+    z.box = o
+    z.boxFill = z:CreateTexture(nil, "BACKGROUND")
+    z.boxFill:SetPoint("TOPLEFT", bx.inset, -bx.inset)
+    z.boxFill:SetPoint("BOTTOMRIGHT", -bx.inset, bx.inset)
+    if bx.file then z.boxFill:SetTexture(bx.file) else z.boxFill:SetTexture(WHITE) end
+    for _, t in pairs(o.pieces) do t:SetVertexColor(bx.edge[1], bx.edge[2], bx.edge[3]) end
+  end
+  z.boxFill:SetVertexColor(bx.fill[1], bx.fill[2], bx.fill[3], bx.fill[4])
+  z.boxFill:SetShown(not hollow)
+  for _, t in pairs(z.box.pieces) do t:Show() end
+  return true
+end
+local function TintArt(list)
+  local c = ART_TINT[B.kind]
+  if not c then return end
+  for _, x in ipairs(list) do x:SetVertexColor(c[1], c[2], c[3]) end
+end
 L.ROW, L.TINT, L.ISLET_H = ROW, TINT, ISLET_H
 
 -- (test 5) the chrome one strata above the map and its icons (pins, party, quest marks are the map's
@@ -136,11 +172,12 @@ local function MakeCompass(f)
     local t = f:CreateFontString(nil, "OVERLAY")
     t:SetFont(path, LETTER, "")
     t:SetShadowOffset(1, -1); t:SetShadowColor(0, 0, 0, 0.9)
-    t:SetTextColor(BRONZE[1], BRONZE[2], BRONZE[3], LETTER_A)
+    local lc = Box() and Box().letter or BRONZE
+    t:SetTextColor(lc[1], lc[2], lc[3], LETTER_A)
     t:SetText(d[1])
     local tick = f:CreateTexture(nil, "OVERLAY")
     tick:SetTexture(WHITE)
-    tick:SetVertexColor(BRONZE[1], BRONZE[2], BRONZE[3], LETTER_A)
+    tick:SetVertexColor(lc[1], lc[2], lc[3], LETTER_A)
     Crisp(tick)
     L.compass[#L.compass + 1] = { text = t, tick = tick, a = math.rad(d[2]), name = d[1] }
   end
@@ -200,7 +237,7 @@ end
 local function MakeSeam(f)
   local t, h = B.SeamPiece(f)
   L.seam, L.seamH = t, h
-  L.seamObj = { pieces = { S = t } }   -- (tinted with the border on hover)
+  L.seamObj = { pieces = { S = t }, base = B.border and B.border.base }   -- (tinted with the border on hover)
   B.made[L.seamObj] = true
   t:Hide()
 end
@@ -269,12 +306,19 @@ local function MakeIslet(f)
   t.text:SetShadowOffset(1, -1); t.text:SetShadowColor(0, 0, 0, 0.9)
   t.text:SetJustifyH("CENTER")
   t.text:SetWordWrap(false)
-  t.text:SetTextColor(ZONE[1], ZONE[2], ZONE[3])
+  local zc = Box() and Box().text or ZONE
+  t.text:SetTextColor(zc[1], zc[2], zc[3])
   t.text:SetPoint("CENTER", t, "CENTER", 0, 0)
   L.islet = t
 end
 -- the pill's art laid on its edges; the narrowest it can be (its two ends' boxes)
 local function PaintIslet(t)
+  if Box() and PaintBox(t) then
+    t.L:Hide(); t.M:Hide(); t.R:Hide(); t.fill:Hide()
+    L.artFrom = B.kind .. " box"
+    L.art = L.art or IsletArt()             -- (not drawn; kept for the probe)
+    return 2 * ISLET_PAD
+  end
   local art = L.art or IsletArt()
   L.art = art
   L.artFrom = art and art.from or "none: a plain plate"
@@ -296,6 +340,7 @@ local function PaintIslet(t)
   t.M:SetTexCoord(mid - e, mid + e, art.t, art.b)
   t.M:SetPoint("TOPLEFT", t.L, "TOPRIGHT", 0, 0)
   t.M:SetPoint("BOTTOMRIGHT", t.R, "BOTTOMLEFT", 0, 0)
+  TintArt({ t.L, t.M, t.R })
   return 2 * (cw - m)
 end
 
@@ -310,6 +355,14 @@ local function MakeBezel(f, name)
   return z
 end
 local function PaintBezel(z, w, h, hollow)
+  if Box() then
+    z:SetSize(w, h)
+    if PaintBox(z, hollow) then
+      for i = 1, 9 do z.p[i]:Hide() end
+      z:Show()
+      return true
+    end
+  end
   local art = L.art
   if not art then z:Hide(); return false end
   local H = h / art.fill
@@ -336,6 +389,7 @@ local function PaintBezel(z, w, h, hollow)
   span(p[8], p[2], "BOTTOMLEFT", p[4], "TOPRIGHT", u2, art.r, v1, v2)
   span(p[9], p[1], "BOTTOMRIGHT", p[4], "TOPLEFT", u1, u2, v1, v2)
   p[9]:SetShown(not hollow)
+  TintArt(p)
   z:Show()
   return true
 end

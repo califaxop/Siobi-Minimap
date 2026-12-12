@@ -18,7 +18,8 @@ ns.PAD = 4              -- the header's buttons, the sun and the zoom buttons: t
 ns.DEFAULTS = { enabled = true, buttonsInMenu = true, look = "frame",
   show = { zone = true, tracking = true, diel = true, clock = true, calendar = true, count = true, coords = true, compass = true },
   zoomButtons = "hover",            -- hover | always | never
-  border = "bronze",                -- bronze | class | custom
+  matchUI = true,                   -- (1.3.0 test 2) the look of EllesmereUI / FlareUI when installed (Style.lua)
+  border = "bronze",                -- bronze (its own colour) | class | custom
   borderColor = { 0.8, 0.6, 0.3 },  -- (custom)
   font = "",                        -- "": Blizzard (Default); "ui": EllesmereUI's / FlareUI's; else a font file
   textSize = 0,                     -- the clock, the add-on count and the coordinates; 0: Blizzard (Default)
@@ -107,6 +108,7 @@ SlashCmdList.SIOBIMINIMAP = function(msg)
     if not any then ns.Print("no errors caught this session.") end
   elseif cmd == "compat" then
     ns.Print(ns.Compat.Status())
+    ns.Print(ns.Style.Describe())
   elseif cmd == "" or cmd == "options" or cmd == "config" then
     if ns.OpenOptions then ns.OpenOptions() end
   else
