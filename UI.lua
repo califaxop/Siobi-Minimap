@@ -1,0 +1,3 @@
+-- the settings kit's table (Settings.lua fills it)
+local _, ns = ...
+ns.UI = ns.UI or {}

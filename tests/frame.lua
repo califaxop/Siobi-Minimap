@@ -352,7 +352,7 @@ test("zoom: + over - in the map's bottom right, over the coordinates (not on the
   local bottom = p[5] - 9 / 2
   local coordTop = -259 / 2 + (16 - 3) + 12 / 2
   assert(near(bottom, coordTop + 2), "just above the coordinates: " .. bottom)
-  assert(L.wheel and Minimap._scripts.OnMouseWheel)
+  assert(ns.Custom.wheelSet and Minimap._scripts.OnMouseWheel)
   Minimap._scripts.OnMouseWheel(Minimap, 1); Minimap._scripts.OnMouseWheel(Minimap, 1); Minimap._scripts.OnMouseWheel(Minimap, -1)
   assert(MOCK.zoomed == 1)
 end)
@@ -420,6 +420,143 @@ test("/smm look header: saved, after a /reload", function()
   assert(SiobiMinimap.GetLook() == "frame", "this session keeps the look it started with")
   SlashCmdList.SIOBIMINIMAP("look frame")
   assert(SiobiMinimapDB.look == "frame")
+end)
+
+---------------------------------------------------------------------------
+-- 1.3.0: the settings window and its choices
+---------------------------------------------------------------------------
+tinsert, tremove = table.insert, table.remove
+wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
+UISpecialFrames = UISpecialFrames or {}
+Settings = Settings or { RegisterCanvasLayoutCategory = function() return {} end, RegisterAddOnCategory = function() end }
+UIParent = UIParent or obj("UIParent"); GameTooltip = GameTooltip or obj("GameTooltip")
+MinimalSliderWithSteppersMixin = { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+MOCK.timers = {}
+C_Timer = { After = function(t, fn) fn() end,
+  NewTimer = function(t, fn) local h = { t = t, fn = fn }; h.Cancel = function() h.cancelled = true end; table.insert(MOCK.timers, h); return h end }
+local noTip, labels, tips = {}, {}, {}
+do
+  local Rows = ns.UI.Rows
+  ns.UI.Rows = function(...)
+    local R = Rows(...)
+    local Row = R.Row
+    R.Row = function(self, label, tip, ...)
+      if label ~= "" then labels[label] = (labels[label] or 0) + 1; tips[label] = tip end
+      if label ~= "" and (tip == nil or tip == "") then noTip[#noTip + 1] = label end
+      return Row(self, label, tip, ...)
+    end
+    return R
+  end
+end
+
+test("1.3.0: /smm opens the settings window; every page builds, every row has a tooltip", function()
+  PRINTS = {}
+  SlashCmdList.SIOBIMINIMAP("")
+  local w = SiobiMinimapOptionsWindow
+  assert(w, "built")
+  w.Refresh()
+  for i = 1, 6 do w.Select(i) end
+  assert(next(ns.errors) == nil, next(ns.errors))
+  for _, line in ipairs(PRINTS) do assert(not line:find("failed"), line) end
+  assert(#noTip == 0, "no tooltip: " .. table.concat(noTip, ", "))
+  for _, l in ipairs({ "Square minimap", "Look", "Zone name", "Clock", "N, E, S, W", "Zoom buttons", "Colour", "Your colour",
+    "Font", "Text size", "Decimals", "Zoom with the mouse wheel", "Zoom back out after", "Opacity", "Use Siobi Minimap" }) do
+    assert(labels[l], l)
+  end
+end)
+
+test("1.3.0: no \"the game's\" in the window: Blizzard (Default)", function()
+  for l, t in pairs(tips) do
+    assert(not (l .. (t or "")):lower():find("the game's", 1, true), l)
+  end
+  assert(tips["Font"]:find("Blizzard (Default)", 1, true) and tips["Decimals"]:find("Blizzard (Default)", 1, true))
+end)
+
+test("1.3.0: a part switched off is see-through and unclickable; back on, as it was", function()
+  SiobiMinimapDB.show.clock = false; SiobiMinimapDB.show.count = false
+  ns.Custom.Apply()
+  assert(TimeManagerClockButton._alpha == 0 and AddonCompartmentFrame._alpha == 0)
+  assert(ns.Custom.concealed[TimeManagerClockButton])
+  SiobiMinimapDB.show.clock = true; SiobiMinimapDB.show.count = true
+  ns.Custom.Apply(); Run(1)
+  assert(TimeManagerClockButton._alpha == 1 and AddonCompartmentFrame._alpha == 1)
+  assert(not ns.Custom.concealed[TimeManagerClockButton])
+  assert(next(ns.errors) == nil, next(ns.errors))
+end)
+
+test("1.3.0: zoom buttons always / never / while hovered", function()
+  assert(ns.Custom.ZoomK(0.4) == 0.4)
+  SiobiMinimapDB.zoomButtons = "always"; assert(ns.Custom.ZoomK(0) == 1)
+  SiobiMinimapDB.zoomButtons = "never"; assert(ns.Custom.ZoomK(1) == 0)
+  SiobiMinimapDB.zoomButtons = "hover"
+end)
+
+test("1.3.0: the border: bronze as drawn, a colour of your own, your class's", function()
+  assert(select(4, ns.Custom.BorderBase()) == false)
+  SiobiMinimapDB.border = "custom"; SiobiMinimapDB.borderColor = { 0.2, 0.4, 0.6 }
+  local r, g, b, grey = ns.Custom.BorderBase()
+  assert(r == 0.2 and g == 0.4 and b == 0.6 and grey)
+  UnitClass = function() return "Mage", "MAGE" end
+  RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 } }
+  SiobiMinimapDB.border = "class"
+  r = ns.Custom.BorderBase()
+  assert(r == 0.25)
+  B.Tint(1, 1, 1)
+  assert(near(B.border.pieces.T._vc[1], 0.25), "the frame takes it: " .. tostring(B.border.pieces.T._vc[1]) .. " " .. tostring(B.made[B.border]))
+  SiobiMinimapDB.border = "bronze"; B.Tint(1, 1, 1)
+  assert(near(B.border.pieces.T._vc[1], 1))
+end)
+
+test("1.3.0: text: a face and a size; a font that can't be loaded falls back", function()
+  SiobiMinimapDB.font = "Fonts\\ARIALN.TTF"; SiobiMinimapDB.zoneSize = 18
+  ns.Custom.Apply()
+  assert(L.islet.text._font[1] == "Fonts\\ARIALN.TTF" and L.islet.text._font[2] == 18, tostring(L.islet.text._font[1]))
+  local fs = obj(); fs.SetFont = function(s, p, z) if p == "bad" then error("no") end; s._font = { p, z } end
+  assert(ns.Custom.SetFont(fs, "bad", 12, "", "Fonts\\FRIZQT__.TTF") == false and fs._font[1] == "Fonts\\FRIZQT__.TTF")
+  SiobiMinimapDB.font = ""; SiobiMinimapDB.zoneSize = 14
+  ns.Custom.Apply()
+end)
+
+test("1.3.0: the coordinates' decimals: written again from the player's position; Blizzard (Default) leaves them", function()
+  local pos = { GetXY = function() return 0.45312, 0.62071 end }
+  C_Map = { GetBestMapForUnit = function() return 1411 end, GetPlayerMapPosition = function() return pos end }
+  local text = MinimapCluster.MinimapContainer.PlayerCoords.CoordText
+  ns.Custom.HookCoords()
+  SiobiMinimapDB.coordDecimals = 1
+  text:SetText("45.31, 62.07")
+  assert(text._text == "45.3, 62.1", tostring(text._text))
+  SiobiMinimapDB.coordDecimals = -1
+  text:SetText("45.31, 62.07")
+  assert(text._text == "45.31, 62.07")
+end)
+
+test("1.3.0: the wheel switch, zooming back out after a while, opacity", function()
+  SiobiMinimapDB.wheelZoom = false; ns.Custom.Apply()
+  local z = MOCK.zoomed
+  Minimap._scripts.OnMouseWheel(Minimap, 1)
+  assert(MOCK.zoomed == z, "off: the wheel does nothing")
+  SiobiMinimapDB.wheelZoom = true; ns.Custom.Apply()
+  SiobiMinimapDB.autoZoom = 10
+  MOCK.timers = {}
+  Minimap:SetZoom(3)
+  local t = MOCK.timers[#MOCK.timers]
+  assert(t and t.t == 10, "a timer")
+  local seen
+  hooksecurefunc(Minimap, "SetZoom", function(_, l) seen = l end)
+  t.fn()
+  assert(seen == 0, "zoomed back out")
+  SiobiMinimapDB.autoZoom = 0
+  SiobiMinimapDB.opacity = 0.5; ns.Custom.Apply()
+  assert(Minimap._alpha == 0.5)
+  SiobiMinimapDB.opacity = 1; ns.Custom.Apply()
+  assert(Minimap._alpha == 1)
+  assert(next(ns.errors) == nil, next(ns.errors))
+end)
+
+test("1.3.0: compatibility: nothing else on, Siobi Minimap in use; /smm compat says so", function()
+  PRINTS = {}
+  SlashCmdList.SIOBIMINIMAP("compat")
+  assert(PRINTS[#PRINTS]:find("Siobi Minimap is in use", 1, true), PRINTS[#PRINTS])
 end)
 
 io.write(format("\n%d passed, %d failed\n", passed, failed))

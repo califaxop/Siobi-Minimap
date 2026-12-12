@@ -155,7 +155,7 @@ function L.PlaceCompass(rot)
   local hx, hy = ns.MAP / 2 - edge, ns.MAP / 2 - edge
   local hyB = hy - S_LIFT                                   -- (the bottom: S clear of the bottom band)
   -- (on a map too small to keep them off the player arrow in its middle: none)
-  local show = hx > 24 and hyB > 24
+  local show = hx > 24 and hyB > 24 and ns.Custom.Show("compass")
   L.compassShown = show
   for _, c in ipairs(L.compass) do
     c.text:SetShown(show)
@@ -264,6 +264,7 @@ local function MakeIslet(f)
   local path, flags = "Fonts\\FRIZQT__.TTF", ""
   local hf = HeaderFont()
   if hf and hf.GetFont then local p, _, fl = hf:GetFont(); if type(p) == "string" then path, flags = p, fl or "" end end
+  t.basePath, t.baseFlags = path, flags
   t.text:SetFont(path, ZONE_SIZE, flags)
   t.text:SetShadowOffset(1, -1); t.text:SetShadowColor(0, 0, 0, 0.9)
   t.text:SetJustifyH("CENTER")
@@ -433,6 +434,7 @@ function L.PlaceCoords()
   local f, m = B.frame, _G.Minimap
   local pc, text = Coords()
   if not (f and m and pc and text) then return end
+  ns.Custom.Conceal(pc, not ns.Custom.Show("coords"))
   local k = Eff(m) / REff(text)
   local lip = ns.LINE - ns.INSET
   text:ClearAllPoints()
@@ -440,8 +442,9 @@ function L.PlaceCoords()
   if text.SetJustifyH then text:SetJustifyH("RIGHT") end
   if text.GetFont and text.SetFont then
     local path, _, flags = text:GetFont()
+    L.coordFont = L.coordFont or path
     local size = L.fontScreen and L.fontScreen / REff(text) or COORD_SIZE
-    if path then text:SetFont(path, size, flags or "") end
+    if path then ns.Custom.SetFont(text, ns.Custom.Face(L.coordFont), size, flags or "", L.coordFont) end
   end
   if text.SetShadowOffset then text:SetShadowOffset(1, -1); text:SetShadowColor(0, 0, 0, 1) end
   text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
@@ -550,8 +553,12 @@ end
 local function PlaceTop(f, fe, level)
   local t = L.islet
   local c = MinimapCluster
-  local track = type(c.Tracking) == "table" and { b = c.Tracking, art = type(c.Tracking.Button) == "table" and c.Tracking.Button or c.Tracking, fill = 43 / 46 } or nil
-  local diel = c.DielFrame
+  local CU = ns.Custom
+  local showTrack, showDiel, showZone = CU.Show("tracking"), CU.Show("diel"), CU.Show("zone")
+  if type(c.Tracking) == "table" then CU.Conceal(c.Tracking, not showTrack, c.Tracking.Button) end
+  CU.Conceal(c.DielFrame, not showDiel)
+  local track = showTrack and type(c.Tracking) == "table" and { b = c.Tracking, art = type(c.Tracking.Button) == "table" and c.Tracking.Button or c.Tracking, fill = 43 / 46 } or nil
+  local diel = showDiel and c.DielFrame or nil
   L.ring = L.ring or (diel and DielRing()) or nil
   L.ringFrom = L.ring and L.ring.from or "none: the button's own"
   local ringD = L.ring and ISLET_H * L.ring.size
@@ -559,9 +566,10 @@ local function PlaceTop(f, fe, level)
   local tw, dw = track and (ringD or track.w) or 0, diel and ISLET_H or 0
   local icons = tw + dw + (track and ISLET_GAP or 0) + (diel and ISLET_GAP or 0)
   local inner = ns.OUTER - 2 * (ns.LINE + ns.PAD + CORNER_ROOM)
-  local least = PaintIslet(t)
+  local least = showZone and PaintIslet(t) or 0
   local most = math.max(least, inner - icons)
-  local w = math.max(least, math.min((L.zoneW or 80) + 2 * ISLET_PAD, most))
+  local w = showZone and math.max(least, math.min((L.zoneW or 80) + 2 * ISLET_PAD, most)) or 0
+  t:SetShown(showZone)
   t.text:SetWidth(math.max(1, w - 2 * ISLET_PAD))
   t:SetWidth(w)
   local top = L.IsletTop()
@@ -572,7 +580,7 @@ local function PlaceTop(f, fe, level)
   if track then
     Put(f, track, "TOPLEFT", x + tw / 2, cy, 1, level)
     if ringD then RingTracking(f, fe, track, x + tw / 2, cy, ringD, level) end
-    x = x + tw + ISLET_GAP
+    x = x + tw + (showZone and ISLET_GAP or 0)
   end
   if not (track and ringD) then L.trackRing:Hide() end
   Lift(t, f:GetFrameLevel() + 3)
@@ -581,7 +589,7 @@ local function PlaceTop(f, fe, level)
   L.isletX, L.isletW = x, w
   x = x + w
   if diel then
-    x = x + ISLET_GAP
+    x = x + ((showZone or track) and ISLET_GAP or 0)
     local dwNow = (Num(diel:GetWidth()) or 42) * Eff(diel) / fe
     diel:SetScale((Num(diel:GetScale()) or 1) * ISLET_H / dwNow)
     local k = Eff(diel) / fe
@@ -599,8 +607,9 @@ local function PlaceTop(f, fe, level)
     zb:SetAlpha(0)            -- (its plate and text: the pill names the zone; it stays clickable)
     zb:ClearAllPoints()
     zb:SetPoint("TOPLEFT", t, "TOPLEFT", 0, 0)
-    zb:SetSize(w * k, ISLET_H * k)
+    zb:SetSize(math.max(1, w) * k, ISLET_H * k)
     Lift(zb, f:GetFrameLevel() + 4)
+    if zb.EnableMouse then pcall(zb.EnableMouse, zb, showZone) end
   end
   -- Hereabouts' gear's slot: inside the top-right corner, inset like the row
   if L.gearSlot then
@@ -618,15 +627,22 @@ end
 -- same border: the count's own art; round the clock and the fold's slot, over the calendar's own.
 local function PlaceBottom(f, fe, level)
   local slots = {}
+  local CU = ns.Custom
   local clock = _G.TimeManagerClockButton
+  CU.Conceal(clock, not CU.Show("clock"))
+  CU.Conceal(_G.GameTimeFrame, not CU.Show("calendar"))
+  CU.Conceal(_G.AddonCompartmentFrame, not CU.Show("count"))
+  if not CU.Show("clock") then clock = nil end
   if clock then local it = { b = clock, clock = true, bezel = "clock" }; MeasureClock(it, fe); slots[#slots + 1] = { it } end
   local cal = {}
-  local gt = _G.GameTimeFrame
+  local gt = CU.Show("calendar") and _G.GameTimeFrame or nil
   if gt then local it = { b = gt, art = type(gt.StateTexture) == "table" and gt.StateTexture or gt, fill = 44 / 46, bezel = "cal", hollow = true }; Measure(it, fe, ROW); cal[#cal + 1] = it end
   local ind, mail = Mail()
+  if ind then CU.Conceal(ind, not CU.Show("calendar")) end
+  if not CU.Show("calendar") then mail = nil end
   if mail then Measure(mail, fe, ROW); cal[#cal + 1] = mail end
   if #cal > 0 then slots[#slots + 1] = cal end
-  local ac = Compartment()
+  local ac = CU.Show("count") and Compartment() or nil
   if ac then Measure(ac, fe, ROW); slots[#slots + 1] = { ac } end
   -- (test 6) spaced by what shows: each art's see-through margin left out of its width
   for _, sl in ipairs(slots) do for _, it in ipairs(sl) do if not it.clock then it.w = it.w * (it.fill or 1) end end end
@@ -668,10 +684,20 @@ end
 local function SyncFonts()
   local ac = _G.AddonCompartmentFrame
   local at = Shown(ac) and type(ac.Text) == "table" and ac.Text or nil
+  local CU = ns.Custom
   local screen
   if at and at.GetFont then
-    local _, size = at:GetFont()
-    if Num(size) then screen = size * REff(at) end
+    local p, size, fl = at:GetFont()
+    L.countFont = L.countFont or { p, size, fl }
+    local own = CU.TextSize()
+    -- (1.3.0) a chosen size (in our frame's units) and face for the count too
+    local wantSize = own and own * Eff(B.frame) / REff(at) or L.countFont[2]
+    local face = CU.Face(L.countFont[1])
+    if p ~= face or math.abs((size or 0) - (wantSize or 0)) > 0.05 then CU.SetFont(at, face, wantSize, L.countFont[3], L.countFont[1]) end
+    local _, now = at:GetFont()
+    if Num(now) then screen = now * REff(at) end
+  elseif CU.TextSize() then
+    screen = CU.TextSize() * Eff(B.frame)
   end
   L.fontScreen = screen
   local ticker = _G.TimeManagerClockTicker
@@ -680,8 +706,9 @@ local function SyncFonts()
   if not path then return false end
   L.tickerFont = L.tickerFont or { path, size, flags }
   local want = screen and screen / REff(ticker) or L.tickerFont[2]   -- (no count: Blizzard's own)
-  if want and math.abs((size or 0) - want) > 0.05 then
-    ticker:SetFont(path, want, flags or "")
+  local face = CU.Face(L.tickerFont[1])
+  if want and (math.abs((size or 0) - want) > 0.05 or path ~= face) then
+    CU.SetFont(ticker, face, want, flags or "", L.tickerFont[1])
     return true
   end
   return false
@@ -765,7 +792,7 @@ local function Zoom(k)
 end
 function L.Paint(k)
   for _, b in ipairs(L.chrome or {}) do b:SetAlpha(1) end
-  Zoom(k)
+  Zoom(ns.Custom.ZoomK(k))
   if TINT > 0 then
     local t = TINT * k
     B.Tint(1 + (HOVER[1] - 1) * t, 1 + (HOVER[2] - 1) * t, 1 + (HOVER[3] - 1) * t)
@@ -784,8 +811,8 @@ function L.Step(_, dt)
     L.Paint(k)
   elseif L.dirty then
     L.Paint(k)
-  elseif k > 0 then
-    Zoom(k)   -- (Blizzard hides them when the cursor leaves the map for a corner button)
+  elseif ns.Custom.ZoomK(k) > 0 then
+    Zoom(ns.Custom.ZoomK(k))   -- (Blizzard hides them when the cursor leaves the map for a corner button)
   end
   if L.rotating then
     local ok, facing = pcall(GetPlayerFacing)
@@ -823,6 +850,19 @@ function L.Apply()
   end
 end
 
+-- (1.3.0) the settings window's text choices that only the frame look draws: the zone's face and
+-- size (the rest are read while placing: Custom.lua)
+function L.ApplyCustom()
+  local t = L.islet
+  if t and t.text then
+    local CU = ns.Custom
+    CU.SetFont(t.text, CU.Face(t.basePath), CU.ZoneSize(), t.baseFlags, t.basePath)
+    t.text:SetWidth(0)
+    L.zoneW = Num(t.text:GetStringWidth()) or L.zoneW
+  end
+  L.PlaceCompass(L.rotating and L.facing or nil)
+end
+
 function L.Start(m)
   L.on = true
   local f = B.frame
@@ -845,17 +885,7 @@ function L.Start(m)
   L.AnchorFrame()
   L.driver = CreateFrame("Frame", nil, f)
   L.driver:SetScript("OnUpdate", function(self, dt) ns.Try("look", L.Step, self, dt) end)
-  -- the mouse wheel zooms (Blizzard's own functions), unless the map already does something with it
-  local zin, zout = _G.Minimap_ZoomIn, _G.Minimap_ZoomOut
-  if (type(zin) == "function" or type(zout) == "function") and m.EnableMouseWheel
-    and not (m.GetScript and m:GetScript("OnMouseWheel")) then
-    m:EnableMouseWheel(true)
-    m:SetScript("OnMouseWheel", function(_, delta)
-      local fn = delta > 0 and _G.Minimap_ZoomIn or _G.Minimap_ZoomOut
-      if type(fn) == "function" then pcall(fn) end
-    end)
-    L.wheel = true
-  end
+  -- (1.3.0) the mouse wheel's zoom: Custom.lua (both looks, a setting)
   for _, e in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }) do
     ns.On(e, function() L.UpdateZone() end)
   end

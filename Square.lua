@@ -538,15 +538,24 @@ function Q.Start()
   Q.Apply()
   ns.Try("buttons", Q.RefreshButtons)
   ns.Try("buttons", Q.HouseButtons)
+  ns.Try("custom", ns.Custom.Apply)   -- (1.3.0) the settings window's choices
 end
 
 -- say "SQUARE" as early as we can (our own saved settings are read), so buttons made after us are
 -- placed on the square from the start
+-- (1.3.0) not while EllesmereUI's or FlareUI's minimap is on (Compat.lua): it's theirs then
 ns.On("ADDON_LOADED", function(name)
-  if name == ns.name and ns.db and ns.db.enabled then GetMinimapShape = Shape end
+  if name == ns.name and ns.db and ns.db.enabled and not ns.Compat.Aside() then
+    Q.prevShape = GetMinimapShape
+    GetMinimapShape = Shape
+  end
 end)
 ns.On("PLAYER_LOGIN", function()
   if not (ns.db and ns.db.enabled) then return end
+  if ns.Compat.Decide() then
+    if GetMinimapShape == Shape then GetMinimapShape = Q.prevShape end
+    return
+  end
   Q.Start()
 end)
 -- the indoor map loads on demand; square it when it does. And again on each loading screen, after

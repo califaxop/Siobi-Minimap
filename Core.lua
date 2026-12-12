@@ -13,7 +13,27 @@ ns.PAD = 4              -- the header's buttons, the sun and the zoom buttons: t
 -- look (1.2.0): "frame" (the default): the map as the player frame's well, a map window: the zone on an
 -- pill (the calendar button's border art) at the top over N, tracking and the moon against it; clock, calendar, count, fold at the bottom left on S's line, one border, compass letters in the lip, the zoom buttons only while hovered (Look.lua);
 -- "header": 1.1.0's header across the top, the clock's plate and the coordinates' box
-ns.DEFAULTS = { enabled = true, buttonsInMenu = true, look = "frame" }
+-- (1.3.0) the settings window's: which parts show, the zoom buttons, the border's colour, the text,
+-- the map's behaviour; rivals: the answer kept for EllesmereUI's / FlareUI's minimap (Compat.lua)
+ns.DEFAULTS = { enabled = true, buttonsInMenu = true, look = "frame",
+  show = { zone = true, tracking = true, diel = true, clock = true, calendar = true, count = true, coords = true, compass = true },
+  zoomButtons = "hover",            -- hover | always | never
+  border = "bronze",                -- bronze | class | custom
+  borderColor = { 0.8, 0.6, 0.3 },  -- (custom)
+  font = "",                        -- "": Blizzard (Default); "ui": EllesmereUI's / FlareUI's; else a font file
+  textSize = 0,                     -- the clock, the add-on count and the coordinates; 0: Blizzard (Default)
+  zoneSize = 14,
+  coordDecimals = -1,               -- -1: as Blizzard writes them (Blizzard (Default)); else 0 to 2
+  wheelZoom = true, autoZoom = 0, opacity = 1,
+  rivals = {} }
+local function Fill(t, d)
+  for k, v in pairs(d) do
+    if t[k] == nil then
+      if type(v) == "table" then t[k] = {}; Fill(t[k], v) else t[k] = v end
+    elseif type(v) == "table" and type(t[k]) == "table" and k ~= "borderColor" then Fill(t[k], v) end
+  end
+end
+ns.Fill = Fill
 
 -- the look this session runs (chosen at login: a change waits for a /reload)
 function ns.LookName()
@@ -50,7 +70,7 @@ end)
 ns.On("ADDON_LOADED", function(name)
   if name ~= ADDON then return end
   SiobiMinimapDB = SiobiMinimapDB or {}
-  for k, v in pairs(ns.DEFAULTS) do if SiobiMinimapDB[k] == nil then SiobiMinimapDB[k] = v end end
+  Fill(SiobiMinimapDB, ns.DEFAULTS)
   ns.db = SiobiMinimapDB
 end)
 
@@ -85,7 +105,11 @@ SlashCmdList.SIOBIMINIMAP = function(msg)
     local any = false
     for where, e in pairs(ns.errors) do any = true; ns.Print(format("%s (x%d): %s", where, e.n, e.msg)) end
     if not any then ns.Print("no errors caught this session.") end
+  elseif cmd == "compat" then
+    ns.Print(ns.Compat.Status())
+  elseif cmd == "" or cmd == "options" or cmd == "config" then
+    if ns.OpenOptions then ns.OpenOptions() end
   else
-    ns.Print("/smm probe (what this client does with a square map), /smm buttons menu | map, /smm look frame | header, /smm on | off, /smm errors")
+    ns.Print("/smm (settings), /smm probe (what this client does with a square map), /smm buttons menu | map, /smm look frame | header, /smm on | off, /smm compat, /smm errors")
   end
 end

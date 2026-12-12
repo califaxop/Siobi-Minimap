@@ -1,0 +1,12 @@
+-- What's new (the Changelogs tab in the settings window, Suite.lua): the latest versions, newest
+-- first, in players' words ("We've fixed...", "We've added..."). Updated with each release.
+local _, ns = ...
+ns.Suite.Changes("Siobi Minimap", {
+  { "1.3.0", {
+    "We've added a settings window (/smm, or Esc > Options > AddOns): what shows on the frame, the zoom buttons, the border's colour (bronze, your class's or your own), the font and text sizes, the coordinates' decimals, wheel zoom, zooming back out and the map's opacity.",
+    "We've made Siobi Minimap work alongside EllesmereUI and FlareUI: while their minimap is on, Siobi Minimap stands aside and asks once whether to use it instead (Compatibility shows where things stand).",
+  } },
+  { "1.2.0", {
+    "We've added the frame look: the map in a window of its own, the zone on a pill at the top, the clock, calendar and add-on button along the bottom, compass letters and zoom buttons while hovered.",
+  } },
+})

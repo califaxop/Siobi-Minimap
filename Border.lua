@@ -159,9 +159,16 @@ end
 -- (1.2.0) every border made like ours (ours, and Hereabouts' joined below): the frame look tints
 -- them together on hover, so the housing stays one colour
 B.made = setmetatable({}, { __mode = "k" })
+-- (1.3.0) over the border's own colour (Custom.lua: bronze, the class's or a colour; a colour greys
+-- the art first, so it takes it fully)
 function B.Tint(r, g, b)
+  local br, bg, bb, grey = 1, 1, 1, false
+  if ns.Custom then br, bg, bb, grey = ns.Custom.BorderBase() end
   for o in pairs(B.made) do
-    for _, t in pairs(o.pieces or {}) do t:SetVertexColor(r, g, b) end
+    for _, t in pairs(o.pieces or {}) do
+      if t.SetDesaturated then t:SetDesaturated(grey) end
+      t:SetVertexColor(br * r, bg * g, bb * b)
+    end
   end
 end
 
@@ -170,6 +177,9 @@ end
 SiobiMinimap = {
   API = 5,
   GetFrame = function() return B.frame end,
+  -- (1.3.0) true: Siobi Minimap's map is in use (false: it's off, or standing aside for EllesmereUI's
+  -- or FlareUI's minimap)
+  IsActive = function() return ns.Square and ns.Square.started and B.frame ~= nil or false end,
   -- (API 4) false: another addon names the zone (Hereabouts' bar, attached below): the header keeps
   -- tracking, the clock, the calendar and the add-on button, without the zone's text
   SetZoneShown = function(on) ns.Try("zone", ns.Square.SetZoneShown, on) end,
