@@ -370,7 +370,8 @@ UIParent = UIParent or obj("UIParent"); GameTooltip = GameTooltip or obj("GameTo
 MinimalSliderWithSteppersMixin = { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
 MOCK.timers = {}
 C_Timer = { After = function(t, fn) fn() end,
-  NewTimer = function(t, fn) local h = { t = t, fn = fn }; h.Cancel = function() h.cancelled = true end; table.insert(MOCK.timers, h); return h end }
+  NewTimer = function(t, fn) local h = { t = t, fn = fn }; h.Cancel = function() h.cancelled = true end; table.insert(MOCK.timers, h); return h end,
+  NewTicker = function(t, fn) MOCK.ticker = fn; MOCK.tickerCancelled = false; return { Cancel = function() MOCK.tickerCancelled = true end } end }
 local noTip, labels, tips = {}, {}, {}
 do
   local Rows = ns.UI.Rows
@@ -519,7 +520,13 @@ test("1.3.2: indoors the map is fully opaque whatever the setting; outdoors it t
   IsIndoors = function() return false end
   MOCK.Fire("ZONE_CHANGED_INDOORS")
   assert(Minimap._alpha == 0.9, "outdoors: " .. tostring(Minimap._alpha))
+  -- after a /reload indoors: outdoors at first, no event after; the check each second catches it
+  IsIndoors = function() return true end
+  assert(MOCK.ticker, "a check each second while the setting is below 100%")
+  MOCK.ticker()
+  assert(Minimap._alpha == 1, "the check: " .. tostring(Minimap._alpha))
   SiobiMinimapDB.opacity = 1; ns.Custom.Apply(); IsIndoors = nil
+  assert(MOCK.tickerCancelled, "no check at 100%")
   assert(Minimap._alpha == 1 and next(ns.errors) == nil, next(ns.errors))
 end)
 

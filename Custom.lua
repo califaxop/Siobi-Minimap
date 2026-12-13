@@ -187,19 +187,33 @@ end
 
 -- (1.3.2) indoors the map is always fully opaque: below 100% the client draws no indoor map (in
 -- Blackrock Mountain the map went black at 90%; /smm probe indoor, opacity back to 100%, brought it
--- back). Outdoors it takes the setting. Again on each change of zone or indoors / outdoors.
+-- back). Outdoors it takes the setting. (test 5) The events alone missed it (after a /reload indoors
+-- the client says outdoors for a moment and no event follows): while the setting is below 100%, a
+-- check each second too, which only acts when indoors / outdoors has changed.
+local function Inside()
+  local ok, v = pcall(_G.IsIndoors or function() return false end)
+  return ok and v and true or false
+end
+local ticker
 function C.Opacity()
   local m, f = _G.Minimap, ns.Border and ns.Border.frame
   if not m then return end
-  local a = math.max(0.1, math.min(1, tonumber(DB().opacity) or 1))
-  local okIn, inside = pcall(_G.IsIndoors or function() return false end)
-  C.indoors = okIn and inside and true or false
-  if C.indoors then a = 1 end
+  local set = math.max(0.1, math.min(1, tonumber(DB().opacity) or 1))
+  C.indoors = Inside()
+  local a = C.indoors and 1 or set
   if f and f.SetIgnoreParentAlpha then pcall(f.SetIgnoreParentAlpha, f, a < 1) end
   m:SetAlpha(a)
+  C.alpha = a
+  if set < 1 and not ticker and C_Timer and C_Timer.NewTicker then
+    ticker = C_Timer.NewTicker(1, function()
+      if Inside() ~= C.indoors then ns.Try("opacity", C.Opacity) end
+    end)
+  elseif set >= 1 and ticker then
+    ticker:Cancel(); ticker = nil
+  end
 end
 
-for _, e in ipairs({ "ZONE_CHANGED_INDOORS", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }) do
+for _, e in ipairs({ "ZONE_CHANGED_INDOORS", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "MINIMAP_UPDATE_ZOOM" }) do
   ns.On(e, function() if ns.Square and ns.Square.started then ns.Try("opacity", C.Opacity) end end)
 end
 

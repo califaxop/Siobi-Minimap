@@ -45,7 +45,8 @@ local function ProbeMap()
   add(format("minimap: should use the indoor map %s, draws ground %s, its map id %s, zoom %s of %s, view %s yd",
     Call(C.ShouldUseHybridMinimap), Call(C.GetDrawGroundTextures), Call(C.GetUiMapID),
     m and Call(m.GetZoom, m) or "?", m and Call(m.GetZoomLevels, m) or "?", Call(C.GetViewRadius)))
-  add("Minimap: " .. Describe(m))
+  add("Minimap: " .. Describe(m) .. format("; Opacity setting %s, indoors seen %s, alpha set %s",
+    tostring(ns.db and ns.db.opacity), tostring(ns.Custom.indoors), tostring(ns.Custom.alpha)))
   local h = _G.HybridMinimap
   add("indoor map (HybridMinimap): " .. (h and (Describe(h) .. ", its map " .. tostring(h.mapID)) or "not made"))
   if h then
