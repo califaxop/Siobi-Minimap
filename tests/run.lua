@@ -173,6 +173,17 @@ test("1.3.2: /smm probe map reports the map's layers without an error", function
   assert(text:find("should use the indoor map", 1, true) and text:find("our fill:", 1, true) and text:find("over the map's middle:", 1, true), text)
 end)
 
+test("1.3.2: /smm probe indoor undoes one change per call, in order, then says /reload", function()
+  PRINTS = {}
+  for _ = 1, 5 do SlashCmdList.SIOBIMINIMAP("probe indoor") end
+  assert(PRINTS[1]:find("step 1 of 4: opacity", 1, true) and Minimap._alpha == 1, PRINTS[1])
+  assert(PRINTS[2]:find("step 2 of 4", 1, true) and Minimap._mask == "ui-hud-minimap-frame-generic-mask", PRINTS[2])
+  assert(PRINTS[4]:find("step 4 of 4", 1, true) and Minimap._w == 198, PRINTS[4])
+  assert(PRINTS[5]:find("/reload", 1, true), PRINTS[5])
+  for _, l in ipairs(PRINTS) do assert(not l:find("failed", 1, true), l) end
+  ns.Square.Apply()   -- (ours back for the tests after this one)
+end)
+
 test("minimap buttons (LibDBIcon): placed again by LibDBIcon itself once the shape is SQUARE", function()
   assert(MOCK.placed >= 2 and MOCK.shapeSeen == "SQUARE" and DBIcon.radius == 5, "radius kept")
   assert(ns.Square.buttons == "2 placed again", tostring(ns.Square.buttons))

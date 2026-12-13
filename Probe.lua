@@ -3,6 +3,7 @@
 --   /smm probe rect   for a moment, a wider-than-tall map (235 x 170): does the map stretch?
 --   /smm probe square back to square
 --   /smm probe map    (1.3.2) the map's layers: the minimap's ground, Blizzard's indoor map, what's over them
+--   /smm probe indoor (1.3.2) undoes one more of our changes to the minimap each time (/reload: back)
 -- What only your eyes can tell (a rotating map's corners, edge arrows) is asked for at the end.
 local _, ns = ...
 
@@ -79,8 +80,36 @@ local function ProbeMap()
   for _, l in ipairs(L) do ns.Print(l) end
 end
 
+-- (1.3.2 test 3) /smm probe indoor: Blizzard's own minimap shows Blackrock Mountain's indoor map; ours
+-- is black there. Each call undoes one more of our changes to the minimap, as Blizzard has it, and
+-- says which; the step that brings the map back is the one at fault. /reload puts ours back.
+local INDOOR = {
+  { "opacity back to 100%", function(m) m:SetAlpha(1) end },
+  { "Blizzard's round mask back (ui-hud-minimap-frame-generic-mask)", function(m) m:SetMaskTexture("ui-hud-minimap-frame-generic-mask") end },
+  { "quest, task and archaeology rings back to size 1, alpha 1", function(m)
+    for _, kind in ipairs({ "Quest", "Task", "Arch" }) do
+      local scalar, alpha = m["Set" .. kind .. "BlobRingScalar"], m["Set" .. kind .. "BlobRingAlpha"]
+      if type(scalar) == "function" then pcall(scalar, m, 1) end
+      if type(alpha) == "function" then pcall(alpha, m, 1) end
+    end
+  end },
+  { "Blizzard's size back (198 x 198)", function(m) m:SetSize(198, 198) end },
+}
+local indoorStep = 0
+local function ProbeIndoor()
+  local m = _G.Minimap
+  if not m then return end
+  if indoorStep >= #INDOOR then ns.Print("that was every step: /reload puts Siobi Minimap's map back.") return end
+  indoorStep = indoorStep + 1
+  local step = INDOOR[indoorStep]
+  local ok, err = pcall(step[2], m)
+  ns.Print(format("indoor step %d of %d: %s%s. Indoors %s. Is the map back? If not, /smm probe indoor again.",
+    indoorStep, #INDOOR, step[1], ok and "" or (" (failed: " .. tostring(err) .. ")"), Call(_G.IsIndoors)))
+end
+
 function ns.Probe(arg)
   if arg == "map" then return ProbeMap() end
+  if arg == "indoor" then return ProbeIndoor() end
   local m = _G.Minimap
   if arg == "rect" or arg == "square" then
     if not (m and ns.Square.applied) then ns.Print("Siobi Minimap isn't on.") return end
