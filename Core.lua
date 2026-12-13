@@ -114,6 +114,6 @@ SlashCmdList.SIOBIMINIMAP = function(msg)
   elseif cmd == "" or cmd == "options" or cmd == "config" then
     if ns.OpenOptions then ns.OpenOptions() end
   else
-    ns.Print("/smm (settings), /smm probe (what this client does with a square map), /smm buttons menu | map, /smm look frame | header, /smm on | off, /smm compat, /smm report (Bugs & Feedback), /smm errors")
+    ns.Print("/smm (settings), /smm probe (what this client does with a square map; /smm probe map: the map's layers), /smm buttons menu | map, /smm look frame | header, /smm on | off, /smm compat, /smm report (Bugs & Feedback), /smm errors")
   end
 end

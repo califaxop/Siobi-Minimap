@@ -2,6 +2,7 @@
 --   /smm probe        what the client gave us (atlases, masks, the indoor map, other minimap addons)
 --   /smm probe rect   for a moment, a wider-than-tall map (235 x 170): does the map stretch?
 --   /smm probe square back to square
+--   /smm probe map    (1.3.2) the map's layers: the minimap's ground, Blizzard's indoor map, what's over them
 -- What only your eyes can tell (a rotating map's corners, edge arrows) is asked for at the end.
 local _, ns = ...
 
@@ -20,7 +21,66 @@ end
 -- minimap addons that also set the minimap's shape or frame (they'd fight over it)
 local OTHERS = { "SexyMap", "BasicMinimap", "FlareUI", "ElvUI", "Leatrix_Plus", "SquareMinimap", "pMinimap", "Chinchilla" }
 
+-- (1.3.2) /smm probe map: why the map can be black (Blackrock Mountain): the minimap's ground, Blizzard's
+-- indoor map (HybridMinimap) and the frames over the map, with their strata and levels
+local function Call(f, ...) if type(f) ~= "function" then return "n/a" end local ok, a, b = pcall(f, ...) if not ok then return "error" end return tostring(a) .. (b ~= nil and (" " .. tostring(b)) or "") end
+local function Describe(fr)
+  if type(fr) ~= "table" or not fr.IsShown then return "none" end
+  local w, h = Call(fr.GetWidth, fr), Call(fr.GetHeight, fr)
+  return format("shown %s, visible %s, %s %s, alpha %s, %s x %s", Call(fr.IsShown, fr), Call(fr.IsVisible, fr),
+    Call(fr.GetFrameStrata, fr), Call(fr.GetFrameLevel, fr), Call(fr.GetEffectiveAlpha or fr.GetAlpha, fr),
+    w:match("^%-?%d+") or w, h:match("^%-?%d+") or h)
+end
+local function ProbeMap()
+  local L = {}
+  local function add(s) L[#L + 1] = s end
+  local m, C, M = _G.Minimap, _G.C_Minimap or {}, _G.C_Map or {}
+  add("map probe (Siobi Minimap " .. tostring(C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ns.name, "Version")) .. ")")
+  local id = M.GetBestMapForUnit and select(2, pcall(M.GetBestMapForUnit, "player"))
+  local info = id and M.GetMapInfo and select(2, pcall(M.GetMapInfo, id))
+  local layers = id and M.GetMapArtLayers and select(2, pcall(M.GetMapArtLayers, id))
+  add(format("where: map %s (%s), indoors %s, art layers %s", tostring(id), type(info) == "table" and tostring(info.name) or "?",
+    Call(_G.IsIndoors), type(layers) == "table" and tostring(#layers) or "none"))
+  add(format("minimap: should use the indoor map %s, draws ground %s, its map id %s, zoom %s of %s, view %s yd",
+    Call(C.ShouldUseHybridMinimap), Call(C.GetDrawGroundTextures), Call(C.GetUiMapID),
+    m and Call(m.GetZoom, m) or "?", m and Call(m.GetZoomLevels, m) or "?", Call(C.GetViewRadius)))
+  add("Minimap: " .. Describe(m))
+  local h = _G.HybridMinimap
+  add("indoor map (HybridMinimap): " .. (h and (Describe(h) .. ", its map " .. tostring(h.mapID)) or "not made"))
+  if h then
+    add("  its canvas: " .. Describe(h.MapCanvas))
+    add("  its black: " .. Describe(h.Background) .. ", mask " .. (h.CircleMask and Call(h.CircleMask.GetTexture, h.CircleMask) or "none"))
+  end
+  add("our fill: " .. Describe(_G.SiobiMinimapBackground) .. "; our frame: " .. Describe(ns.Border.frame))
+  add("MinimapBackdrop: " .. Describe(_G.MinimapBackdrop))
+  -- whatever else is shown on the map's middle, with a texture of its own (a frame that could cover it)
+  local cx, cy
+  if m and m.GetCenter then cx, cy = m:GetCenter() end
+  local ms = m and m.GetEffectiveScale and m:GetEffectiveScale() or 1
+  if cx and cy then cx, cy = cx * ms, cy * ms else cx = nil end
+  local seen, over = {}, {}
+  local function Walk(fr, depth)
+    if depth > 3 or type(fr) ~= "table" or seen[fr] or not fr.GetChildren then return end
+    seen[fr] = true
+    for _, ch in ipairs({ fr:GetChildren() }) do
+      if ch.IsVisible and ch:IsVisible() and ch.GetLeft and ch:GetLeft() and cx then
+        local k = ch.GetEffectiveScale and ch:GetEffectiveScale() or 1
+        local l, r, b, t = ch:GetLeft() * k, ch:GetRight() * k, ch:GetBottom() * k, ch:GetTop() * k
+        if l <= cx and r >= cx and b <= cy and t >= cy and ch ~= m and ch ~= h then
+          over[#over + 1] = format("%s (%s %s)", ch.GetName and ch:GetName() or ch.GetDebugName and ch:GetDebugName() or "?",
+            Call(ch.GetFrameStrata, ch), Call(ch.GetFrameLevel, ch))
+        end
+      end
+      Walk(ch, depth + 1)
+    end
+  end
+  if MinimapCluster then Walk(MinimapCluster, 0) end
+  add("over the map's middle: " .. (#over > 0 and table.concat(over, ", ") or "nothing"))
+  for _, l in ipairs(L) do ns.Print(l) end
+end
+
 function ns.Probe(arg)
+  if arg == "map" then return ProbeMap() end
   local m = _G.Minimap
   if arg == "rect" or arg == "square" then
     if not (m and ns.Square.applied) then ns.Print("Siobi Minimap isn't on.") return end

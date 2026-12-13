@@ -166,6 +166,13 @@ test("/smm probe reports without an error; rect and square switch the map's heig
   assert(next(ns.errors) == nil, "no errors caught")
 end)
 
+test("1.3.2: /smm probe map reports the map's layers without an error", function()
+  PRINTS = {}
+  SlashCmdList.SIOBIMINIMAP("probe map")
+  local text = table.concat(PRINTS, "\n")
+  assert(text:find("should use the indoor map", 1, true) and text:find("our fill:", 1, true) and text:find("over the map's middle:", 1, true), text)
+end)
+
 test("minimap buttons (LibDBIcon): placed again by LibDBIcon itself once the shape is SQUARE", function()
   assert(MOCK.placed >= 2 and MOCK.shapeSeen == "SQUARE" and DBIcon.radius == 5, "radius kept")
   assert(ns.Square.buttons == "2 placed again", tostring(ns.Square.buttons))
