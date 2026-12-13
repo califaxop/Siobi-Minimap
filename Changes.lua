@@ -2,6 +2,9 @@
 -- first, in players' words ("We've fixed...", "We've added..."). Updated with each release.
 local _, ns = ...
 ns.Suite.Changes("Siobi Minimap", {
+  { "1.3.2", {
+    "We've fixed the map showing black in Blackrock Mountain and other places that use Blizzard's indoor map: our dark background behind the map was covering it.",
+  } },
   { "1.3.1", {
     "We've added Bugs & Feedback to the settings window (or /smm report): a bug report line to paste and links to report a bug or suggest a feature, as in our other addons.",
     "We've fixed the addon's description at the top of the settings window running under the search box when several of our addons are installed: it now stops short of it, in a smaller font on two lines when it's long.",
