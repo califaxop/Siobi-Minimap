@@ -121,7 +121,7 @@ local function MapPage(_, R)
   R:Check("Zoom with the mouse wheel", S("wheelZoom"), Changed, "Scrolling over the map zooms in and out (Blizzard's own zoom).")
   R:Slider("Zoom back out after", 0, 60, 1, S("autoZoom"), function(v) return v == 0 and "Never" or (v .. " s") end, Changed,
     "After you zoom in, the map zooms all the way back out after this long. 0: never, as Blizzard does. Up to 60 seconds.", 1)
-  R:Slider("Opacity", 0.1, 1, 0.05, S("opacity"), pct, Changed, "How see-through the map is (its icons too). The frame round it stays solid where the client allows it. 10% to 100%.", 100)
+  R:Slider("Opacity", 0.1, 1, 0.05, S("opacity"), pct, Changed, "How see-through the map is (its icons too). The frame round it stays solid where the client allows it. Indoors the map stays at 100%: below it, the game draws no indoor map. 10% to 100%.", 100)
 end
 
 local function CompatPage(_, R)

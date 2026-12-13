@@ -185,12 +185,22 @@ function C.HookZoom()
   end
 end
 
+-- (1.3.2) indoors the map is always fully opaque: below 100% the client draws no indoor map (in
+-- Blackrock Mountain the map went black at 90%; /smm probe indoor, opacity back to 100%, brought it
+-- back). Outdoors it takes the setting. Again on each change of zone or indoors / outdoors.
 function C.Opacity()
   local m, f = _G.Minimap, ns.Border and ns.Border.frame
   if not m then return end
   local a = math.max(0.1, math.min(1, tonumber(DB().opacity) or 1))
+  local okIn, inside = pcall(_G.IsIndoors or function() return false end)
+  C.indoors = okIn and inside and true or false
+  if C.indoors then a = 1 end
   if f and f.SetIgnoreParentAlpha then pcall(f.SetIgnoreParentAlpha, f, a < 1) end
   m:SetAlpha(a)
+end
+
+for _, e in ipairs({ "ZONE_CHANGED_INDOORS", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }) do
+  ns.On(e, function() if ns.Square and ns.Square.started then ns.Try("opacity", C.Opacity) end end)
 end
 
 ---------------------------------------------------------------------------

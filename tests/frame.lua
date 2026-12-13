@@ -511,10 +511,16 @@ test("1.3.1: Bugs & Feedback: the button, /smm report, the report line and its c
   assert(io.open(".github/ISSUE_TEMPLATE/bug_report.yml") and io.open(".github/ISSUE_TEMPLATE/feature_request.yml"), "the forms it links to")
 end)
 
-test("1.3.2: the dark fill under the map is under Blizzard's indoor map too (BACKGROUND, below its level 100)", function()
-  local bg = _G.SiobiMinimapBackground
-  assert(bg and bg:GetFrameStrata() == "BACKGROUND", "strata " .. tostring(bg and bg:GetFrameStrata()))
-  assert(bg:GetFrameLevel() < 100, "level " .. tostring(bg:GetFrameLevel()))
+test("1.3.2: indoors the map is fully opaque whatever the setting; outdoors it takes the setting again", function()
+  SiobiMinimapDB.opacity = 0.9
+  IsIndoors = function() return true end
+  MOCK.Fire("ZONE_CHANGED_INDOORS")
+  assert(Minimap._alpha == 1 and ns.Custom.indoors, "indoors: " .. tostring(Minimap._alpha))
+  IsIndoors = function() return false end
+  MOCK.Fire("ZONE_CHANGED_INDOORS")
+  assert(Minimap._alpha == 0.9, "outdoors: " .. tostring(Minimap._alpha))
+  SiobiMinimapDB.opacity = 1; ns.Custom.Apply(); IsIndoors = nil
+  assert(Minimap._alpha == 1 and next(ns.errors) == nil, next(ns.errors))
 end)
 
 io.write(format("\n%d passed, %d failed\n", passed, failed))

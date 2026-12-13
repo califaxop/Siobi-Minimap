@@ -3,7 +3,7 @@
 local _, ns = ...
 ns.Suite.Changes("Siobi Minimap", {
   { "1.3.2", {
-    "We've fixed the map showing black in Blackrock Mountain and other places that use Blizzard's indoor map: our dark background behind the map was covering it.",
+    "We've fixed the map showing black indoors (in Blackrock Mountain, for one) when Opacity is below 100%: the game draws no indoor map then, so indoors the map now stays at 100% and takes your Opacity again outside.",
   } },
   { "1.3.1", {
     "We've added Bugs & Feedback to the settings window (or /smm report): a bug report line to paste and links to report a bug or suggest a feature, as in our other addons.",

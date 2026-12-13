@@ -296,14 +296,9 @@ function B.Create(minimap)
   f:SetPoint("BOTTOMRIGHT", minimap, "BOTTOMRIGHT", ns.INSET, -ns.INSET)
   B.border, B.ok, B.joined = border, true, false
   B.made[border] = true
-  -- the dark background, on a frame under the map, never over it. (1.3.2) In the bottom strata, under
-  -- Blizzard's indoor map too: HybridMinimap (Blackrock Mountain and other places the minimap has no
-  -- ground of its own) draws its map in BACKGROUND, fixed at level 100, and Minimap stops drawing
-  -- ground there; on the cluster's LOW strata this fill covered it and the map showed black.
+  -- the dark background, on a frame just under the map, never over it
   local bg = CreateFrame("Frame", "SiobiMinimapBackground", minimap:GetParent())
-  if bg.SetFrameStrata then bg:SetFrameStrata("BACKGROUND") end
-  if bg.SetFixedFrameStrata then bg:SetFixedFrameStrata(true) end
-  bg:SetFrameLevel(1)
+  bg:SetFrameLevel(math.max(0, minimap:GetFrameLevel() - 1))
   bg:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
   bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
   local fill = bg:CreateTexture(nil, "BACKGROUND")
