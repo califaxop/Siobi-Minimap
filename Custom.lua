@@ -1,6 +1,6 @@
 -- (1.3.0) The settings window's choices, applied to the running minimap: which parts show (the frame
 -- look's), the zoom buttons, the border's colour, the text (face, sizes, the coordinates' decimals),
--- and the map's behaviour (wheel zoom, zooming back out, opacity). Look.lua asks Show / ZoomK /
+-- and the map's behaviour (wheel zoom, zooming back out). Look.lua asks Show / ZoomK /
 -- Face / TextSize while it places things; Border.lua asks BorderBase when it tints.
 -- Nothing of Blizzard's is hidden outright: a part switched off is made see-through and unclickable
 -- (Conceal), so Blizzard's own showing and hiding of it carries on underneath and switching it back
@@ -140,8 +140,8 @@ end
 
 ---------------------------------------------------------------------------
 -- The map: the mouse wheel zooms (Blizzard's own functions), it zooms back out after a while
--- (FlareUI's way, seen working on Forever: SetZoom(0) once the time's up), and its opacity (the map
--- and its icons; our frame keeps its own where the client lets a frame ignore its parent's).
+-- (FlareUI's way, seen working on Forever: SetZoom(0) once the time's up). (1.3.3: no opacity
+-- setting any more: the map stays at Blizzard's 100%.)
 ---------------------------------------------------------------------------
 local function OnWheel(_, delta)
   if not DB().wheelZoom then return end
@@ -185,38 +185,6 @@ function C.HookZoom()
   end
 end
 
--- (1.3.2) indoors the map is always fully opaque: below 100% the client draws no indoor map (in
--- Blackrock Mountain the map went black at 90%; /smm probe indoor, opacity back to 100%, brought it
--- back). Outdoors it takes the setting. (test 5) The events alone missed it (after a /reload indoors
--- the client says outdoors for a moment and no event follows): while the setting is below 100%, a
--- check each second too, which only acts when indoors / outdoors has changed.
-local function Inside()
-  local ok, v = pcall(_G.IsIndoors or function() return false end)
-  return ok and v and true or false
-end
-local ticker
-function C.Opacity()
-  local m, f = _G.Minimap, ns.Border and ns.Border.frame
-  if not m then return end
-  local set = math.max(0.1, math.min(1, tonumber(DB().opacity) or 1))
-  C.indoors = Inside()
-  local a = C.indoors and 1 or set
-  if f and f.SetIgnoreParentAlpha then pcall(f.SetIgnoreParentAlpha, f, a < 1) end
-  m:SetAlpha(a)
-  C.alpha = a
-  if set < 1 and not ticker and C_Timer and C_Timer.NewTicker then
-    ticker = C_Timer.NewTicker(1, function()
-      if Inside() ~= C.indoors then ns.Try("opacity", C.Opacity) end
-    end)
-  elseif set >= 1 and ticker then
-    ticker:Cancel(); ticker = nil
-  end
-end
-
-for _, e in ipairs({ "ZONE_CHANGED_INDOORS", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "MINIMAP_UPDATE_ZOOM" }) do
-  ns.On(e, function() if ns.Square and ns.Square.started then ns.Try("opacity", C.Opacity) end end)
-end
-
 ---------------------------------------------------------------------------
 -- after a change in the settings window (and once at start): everything placed again
 ---------------------------------------------------------------------------
@@ -225,7 +193,6 @@ function C.Apply()
   C.Wheel()
   C.HookZoom()
   C.HookCoords()
-  C.Opacity()
   local L = ns.Look
   if L and L.on then
     if L.ApplyCustom then L.ApplyCustom() end

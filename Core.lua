@@ -25,7 +25,7 @@ ns.DEFAULTS = { enabled = true, buttonsInMenu = true, look = "frame",
   textSize = 0,                     -- the clock, the add-on count and the coordinates; 0: Blizzard (Default)
   zoneSize = 14,
   coordDecimals = -1,               -- -1: as Blizzard writes them (Blizzard (Default)); else 0 to 2
-  wheelZoom = true, autoZoom = 0, opacity = 1,
+  wheelZoom = true, autoZoom = 0,
   rivals = {} }
 local function Fill(t, d)
   for k, v in pairs(d) do
@@ -72,6 +72,7 @@ ns.On("ADDON_LOADED", function(name)
   if name ~= ADDON then return end
   SiobiMinimapDB = SiobiMinimapDB or {}
   Fill(SiobiMinimapDB, ns.DEFAULTS)
+  SiobiMinimapDB.opacity = nil   -- (1.3.3) the Opacity setting is gone: the map is always 100%
   ns.db = SiobiMinimapDB
 end)
 

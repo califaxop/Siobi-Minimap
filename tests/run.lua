@@ -176,10 +176,9 @@ end)
 test("1.3.2: /smm probe indoor undoes one change per call, in order, then says /reload", function()
   PRINTS = {}
   for _ = 1, 5 do SlashCmdList.SIOBIMINIMAP("probe indoor") end
-  assert(PRINTS[1]:find("step 1 of 4: opacity", 1, true) and Minimap._alpha == 1, PRINTS[1])
-  assert(PRINTS[2]:find("step 2 of 4", 1, true) and Minimap._mask == "ui-hud-minimap-frame-generic-mask", PRINTS[2])
-  assert(PRINTS[4]:find("step 4 of 4", 1, true) and Minimap._w == 198, PRINTS[4])
-  assert(PRINTS[5]:find("/reload", 1, true), PRINTS[5])
+  assert(PRINTS[1]:find("step 1 of 3", 1, true) and Minimap._mask == "ui-hud-minimap-frame-generic-mask", PRINTS[1])
+  assert(PRINTS[3]:find("step 3 of 3", 1, true) and Minimap._w == 198, PRINTS[3])
+  assert(PRINTS[4]:find("/reload", 1, true), PRINTS[4])
   for _, l in ipairs(PRINTS) do assert(not l:find("failed", 1, true), l) end
   ns.Square.Apply()   -- (ours back for the tests after this one)
 end)

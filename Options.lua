@@ -23,7 +23,6 @@ local window
 
 local RELOAD = "Takes effect after a /reload (the button at the bottom of this page)."
 local px = function(v) return v .. " px" end
-local pct = function(v) return math.floor(v * 100 + 0.5) .. "%" end
 
 local LOOKS = { { "frame", "Frame (the map window)" }, { "header", "Header (1.1.0's)" } }
 local BUTTONS = { { true, "In the add-on button" }, { false, "On the map" } }
@@ -121,7 +120,6 @@ local function MapPage(_, R)
   R:Check("Zoom with the mouse wheel", S("wheelZoom"), Changed, "Scrolling over the map zooms in and out (Blizzard's own zoom).")
   R:Slider("Zoom back out after", 0, 60, 1, S("autoZoom"), function(v) return v == 0 and "Never" or (v .. " s") end, Changed,
     "After you zoom in, the map zooms all the way back out after this long. 0: never, as Blizzard does. Up to 60 seconds.", 1)
-  R:Slider("Opacity", 0.1, 1, 0.05, S("opacity"), pct, Changed, "How see-through the map is (its icons too). The frame round it stays solid where the client allows it. Indoors the map stays at 100%: below it, the game draws no indoor map. 10% to 100%.", 100)
 end
 
 local function CompatPage(_, R)
@@ -154,7 +152,7 @@ local function BuildWindow()
       { "Parts", "What shows on the frame, and the zoom buttons.", PartsPage },
       { "Border", "The frame's look and colour.", BorderPage },
       { "Text", "The font, the text sizes and the coordinates' decimals.", TextPage },
-      { "Map", "Wheel zoom, zooming back out, opacity.", MapPage },
+      { "Map", "Wheel zoom, zooming back out.", MapPage },
       { "Compatibility", "EllesmereUI's and FlareUI's minimaps.", CompatPage },
     },
     categories = { { "Minimap", { 1, 2, 3, 4, 5 } }, { "Other UIs", { 6 } } } })
@@ -186,9 +184,9 @@ local function BugReport()
     string.format("enabled %s, in use %s, look %s, border %s (%s), map %s inside %s", tostring(db.enabled), tostring(on),
       ns.LookName(), tostring(B.kind), tostring(db.border), tostring(ns.MAP), tostring(ns.INSET)),
     ns.Compat.Status(), ns.Style.Describe(),
-    string.format("buttons %s, zoom buttons %s, wheel %s, auto zoom %s, opacity %s, font %s, text %s, zone %s, decimals %s, parts off: %s",
+    string.format("buttons %s, zoom buttons %s, wheel %s, auto zoom %s, font %s, text %s, zone %s, decimals %s, parts off: %s",
       db.buttonsInMenu and "menu" or "map", tostring(db.zoomButtons), tostring(db.wheelZoom), tostring(db.autoZoom),
-      tostring(db.opacity), db.font == "" and "Blizzard (Default)" or tostring(db.font), tostring(db.textSize), tostring(db.zoneSize),
+      db.font == "" and "Blizzard (Default)" or tostring(db.font), tostring(db.textSize), tostring(db.zoneSize),
       tostring(db.coordDecimals), #shown > 0 and table.concat(shown, " ") or "none"),
     "Hereabouts joined below: " .. tostring(B.joined and true or false),
     "errors: " .. (nerr > 0 and table.concat(errs, "; ") or "none"),

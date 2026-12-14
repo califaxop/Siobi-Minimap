@@ -21,7 +21,7 @@ Tracker, "Attach under Siobi Minimap"), with a Hereabouts button that folds the 
 - **Parts:** which parts of the frame show (zone name, tracking, day / night badge, clock, calendar, add-on button, coordinates, N E S W) and the zoom buttons (while hovered, always or never).
 - **Border:** whether the frame matches EllesmereUI or FlareUI (below), and its colour: its own, your class's, or a colour of your own.
 - **Text:** the font (Blizzard (Default), EllesmereUI's or FlareUI's when installed, Blizzard's other fonts, SharedMedia's), the text sizes, and the coordinates' decimals.
-- **Map:** zoom with the mouse wheel, zoom back out after a while, and the map's opacity.
+- **Map:** zoom with the mouse wheel, and zoom back out after a while.
 - **Compatibility:** EllesmereUI's and FlareUI's minimaps.
 
 ## EllesmereUI and FlareUI
@@ -45,6 +45,7 @@ Hereabouts' list joined below follows:
 A change of look shows after a /reload.
 
 ## Recent changes
+- **1.3.3:** We've removed the map's Opacity setting: the map is now always fully solid, for everyone, indoors and out (this also ends the map turning black indoors).
 - **1.3.2:** We've fixed the map showing black indoors (in Blackrock Mountain, for one) when Opacity is below 100%: the game draws no indoor map then, so indoors the map now stays at 100% and takes your Opacity again outside.
 - **1.3.1:** We've added Bugs & Feedback to the settings window (or /smm report): a bug report line to paste and links to report a bug or suggest a feature, as in our other addons. We've fixed the addon's description at the top of the settings window running under the search box when several of our addons are installed: it now stops short of it, in a smaller font on two lines when it's long.
 - **1.3.0:** A settings window (/smm): which parts show, the zoom buttons, the border's colour, the font and text sizes, the coordinates' decimals, wheel zoom, zooming back out and opacity. Works alongside EllesmereUI and FlareUI: while their minimap is on, Siobi Minimap stands aside and asks once which to use; otherwise the frame takes their look (EllesmereUI's Appearance, FlareUI's minimap border).

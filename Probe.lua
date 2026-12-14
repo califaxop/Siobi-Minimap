@@ -45,8 +45,7 @@ local function ProbeMap()
   add(format("minimap: should use the indoor map %s, draws ground %s, its map id %s, zoom %s of %s, view %s yd",
     Call(C.ShouldUseHybridMinimap), Call(C.GetDrawGroundTextures), Call(C.GetUiMapID),
     m and Call(m.GetZoom, m) or "?", m and Call(m.GetZoomLevels, m) or "?", Call(C.GetViewRadius)))
-  add("Minimap: " .. Describe(m) .. format("; Opacity setting %s, indoors seen %s, alpha set %s",
-    tostring(ns.db and ns.db.opacity), tostring(ns.Custom.indoors), tostring(ns.Custom.alpha)))
+  add("Minimap: " .. Describe(m))
   local h = _G.HybridMinimap
   add("indoor map (HybridMinimap): " .. (h and (Describe(h) .. ", its map " .. tostring(h.mapID)) or "not made"))
   if h then
@@ -85,7 +84,6 @@ end
 -- is black there. Each call undoes one more of our changes to the minimap, as Blizzard has it, and
 -- says which; the step that brings the map back is the one at fault. /reload puts ours back.
 local INDOOR = {
-  { "opacity back to 100%", function(m) m:SetAlpha(1) end },
   { "Blizzard's round mask back (ui-hud-minimap-frame-generic-mask)", function(m) m:SetMaskTexture("ui-hud-minimap-frame-generic-mask") end },
   { "quest, task and archaeology rings back to size 1, alpha 1", function(m)
     for _, kind in ipairs({ "Quest", "Task", "Arch" }) do

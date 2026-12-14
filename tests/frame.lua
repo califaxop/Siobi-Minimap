@@ -398,7 +398,7 @@ test("1.3.0: /smm opens the settings window; every page builds, every row has a 
   for _, line in ipairs(PRINTS) do assert(not line:find("failed"), line) end
   assert(#noTip == 0, "no tooltip: " .. table.concat(noTip, ", "))
   for _, l in ipairs({ "Square minimap", "Look", "Zone name", "Clock", "N, E, S, W", "Zoom buttons", "Colour", "Your colour",
-    "Font", "Text size", "Decimals", "Zoom with the mouse wheel", "Zoom back out after", "Opacity", "Use Siobi Minimap" }) do
+    "Font", "Text size", "Decimals", "Zoom with the mouse wheel", "Zoom back out after", "Use Siobi Minimap" }) do
     assert(labels[l], l)
   end
 end)
@@ -468,7 +468,7 @@ test("1.3.0: the coordinates' decimals: written again from the player's position
   assert(text._text == "45.31, 62.07")
 end)
 
-test("1.3.0: the wheel switch, zooming back out after a while, opacity", function()
+test("1.3.0: the wheel switch, zooming back out after a while", function()
   SiobiMinimapDB.wheelZoom = false; ns.Custom.Apply()
   local z = MOCK.zoomed
   Minimap._scripts.OnMouseWheel(Minimap, 1)
@@ -484,10 +484,6 @@ test("1.3.0: the wheel switch, zooming back out after a while, opacity", functio
   t.fn()
   assert(seen == 0, "zoomed back out")
   SiobiMinimapDB.autoZoom = 0
-  SiobiMinimapDB.opacity = 0.5; ns.Custom.Apply()
-  assert(Minimap._alpha == 0.5)
-  SiobiMinimapDB.opacity = 1; ns.Custom.Apply()
-  assert(Minimap._alpha == 1)
   assert(next(ns.errors) == nil, next(ns.errors))
 end)
 
@@ -512,22 +508,23 @@ test("1.3.1: Bugs & Feedback: the button, /smm report, the report line and its c
   assert(io.open(".github/ISSUE_TEMPLATE/bug_report.yml") and io.open(".github/ISSUE_TEMPLATE/feature_request.yml"), "the forms it links to")
 end)
 
-test("1.3.2: indoors the map is fully opaque whatever the setting; outdoors it takes the setting again", function()
-  SiobiMinimapDB.opacity = 0.9
-  IsIndoors = function() return true end
-  MOCK.Fire("ZONE_CHANGED_INDOORS")
-  assert(Minimap._alpha == 1 and ns.Custom.indoors, "indoors: " .. tostring(Minimap._alpha))
-  IsIndoors = function() return false end
-  MOCK.Fire("ZONE_CHANGED_INDOORS")
-  assert(Minimap._alpha == 0.9, "outdoors: " .. tostring(Minimap._alpha))
-  -- after a /reload indoors: outdoors at first, no event after; the check each second catches it
-  IsIndoors = function() return true end
-  assert(MOCK.ticker, "a check each second while the setting is below 100%")
-  MOCK.ticker()
-  assert(Minimap._alpha == 1, "the check: " .. tostring(Minimap._alpha))
-  SiobiMinimapDB.opacity = 1; ns.Custom.Apply(); IsIndoors = nil
-  assert(MOCK.tickerCancelled, "no check at 100%")
-  assert(Minimap._alpha == 1 and next(ns.errors) == nil, next(ns.errors))
+test("1.3.3: no Opacity setting: a saved one is cleared, the map is never made see-through, indoors or out", function()
+  SiobiMinimapDB.opacity = 0.5
+  MOCK.Fire("ADDON_LOADED", "SiobiMinimap")
+  assert(SiobiMinimapDB.opacity == nil and ns.DEFAULTS.opacity == nil, "cleared")
+  Minimap._alpha = 1
+  MOCK.ticker = nil
+  for _, indoors in ipairs({ true, false }) do
+    IsIndoors = function() return indoors end
+    for _, e in ipairs({ "ZONE_CHANGED_INDOORS", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "MINIMAP_UPDATE_ZOOM" }) do MOCK.Fire(e) end
+    ns.Custom.Apply()
+    assert(Minimap._alpha == 1, "100%: " .. tostring(Minimap._alpha))
+  end
+  IsIndoors = nil
+  assert(MOCK.ticker == nil and ns.Custom.Opacity == nil, "no check each second, no opacity code")
+  local opts = io.open("Options.lua"):read("*a")
+  assert(not opts:find('"Opacity"', 1, true) and not opts:find("opacity", 1, true), "no slider, nothing in the report line")
+  assert(next(ns.errors) == nil, next(ns.errors))
 end)
 
 io.write(format("\n%d passed, %d failed\n", passed, failed))
